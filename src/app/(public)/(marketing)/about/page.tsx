@@ -1,9 +1,10 @@
+import AboutPage from '@/components/modules/about/about'
 import React from 'react'
 
 const About = () => {
   return (
     <div>
-      this is about page
+      <AboutPage/>
     </div>
   )
 }

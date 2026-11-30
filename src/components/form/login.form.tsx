@@ -1,10 +1,16 @@
 
 "use client";
 
-import { LoginInput, loginSchema } from "@/validation/auth/password";
-import { useForm } from "@tanstack/react-form";
-import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
+import Link from "next/link";
+
+import { useForm } from "@tanstack/react-form";
+import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+
+import {
+  LoginInput,
+  loginSchema,
+} from "@/validation/auth/password";
 
 export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
@@ -18,26 +24,37 @@ export default function Login() {
     onSubmit: async ({ value }) => {
       const result = loginSchema.safeParse(value);
 
-      if (!result.success) return;
+      if (!result.success) {
+        return;
+      }
 
       console.log("Login data:", result.data);
+
       // TODO: Connect your login API
     },
   });
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F5F6F8] px-4 py-10">
+
       <div className="w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-7 shadow-sm">
 
-        <div className="mb-7">
+        {/* Header */}
+        <div className="mb-8">
+          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-black text-white">
+            <LockKeyhole size={23} />
+          </div>
+
           <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
             Welcome back
           </h1>
-          <p className="mt-2 text-sm text-gray-500">
+
+          <p className="mt-2 text-sm leading-6 text-gray-500">
             Enter your details to sign in to your account.
           </p>
         </div>
 
+        {/* Login Form */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -46,12 +63,14 @@ export default function Login() {
           }}
           className="space-y-5"
         >
-          {/* Email */}
+
+          {/* Email Field */}
           <form.Field
             name="email"
             validators={{
               onChange: ({ value }) => {
                 const result = loginSchema.shape.email.safeParse(value);
+
                 return result.success
                   ? undefined
                   : result.error.issues[0]?.message;
@@ -60,22 +79,35 @@ export default function Login() {
           >
             {(field) => (
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                <label
+                  htmlFor="email"
+                  className="mb-1.5 block text-sm font-medium text-gray-700"
+                >
                   Email address
                 </label>
 
-                <input
-                  type="email"
-                  autoComplete="email"
-                  value={field.state.value}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  onBlur={field.handleBlur}
-                  placeholder="name@example.com"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none transition focus:border-gray-900 focus:ring-1 focus:ring-gray-900"
-                />
+                <div className="relative">
+                  <Mail
+                    size={18}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    value={field.state.value}
+                    onChange={(e) =>
+                      field.handleChange(e.target.value)
+                    }
+                    onBlur={field.handleBlur}
+                    placeholder="name@example.com"
+                    className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black"
+                  />
+                </div>
 
                 {field.state.meta.errors.length > 0 && (
-                  <p className="mt-1 text-xs text-red-500">
+                  <p className="mt-1.5 text-xs text-red-500">
                     {field.state.meta.errors.join(", ")}
                   </p>
                 )}
@@ -83,12 +115,14 @@ export default function Login() {
             )}
           </form.Field>
 
-          {/* Password */}
+          {/* Password Field */}
           <form.Field
             name="password"
             validators={{
               onChange: ({ value }) => {
-                const result = loginSchema.shape.password.safeParse(value);
+                const result =
+                  loginSchema.shape.password.safeParse(value);
+
                 return result.success
                   ? undefined
                   : result.error.issues[0]?.message;
@@ -97,33 +131,52 @@ export default function Login() {
           >
             {(field) => (
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                <label
+                  htmlFor="password"
+                  className="mb-1.5 block text-sm font-medium text-gray-700"
+                >
                   Password
                 </label>
 
                 <div className="relative">
+                  <LockKeyhole
+                    size={18}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                  />
+
                   <input
+                    id="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     value={field.state.value}
-                    onChange={(e) => field.handleChange(e.target.value)}
+                    onChange={(e) =>
+                      field.handleChange(e.target.value)
+                    }
                     onBlur={field.handleBlur}
                     placeholder="Enter your password"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 pr-11 text-sm outline-none transition focus:border-gray-900 focus:ring-1 focus:ring-gray-900"
+                    className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-11 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black"
                   />
 
                   <button
                     type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() =>
+                      setShowPassword((prev) => !prev)
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-black"
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
                   >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
                   </button>
                 </div>
 
                 {field.state.meta.errors.length > 0 && (
-                  <p className="mt-1 text-xs text-red-500">
+                  <p className="mt-1.5 text-xs text-red-500">
                     {field.state.meta.errors.join(", ")}
                   </p>
                 )}
@@ -131,32 +184,45 @@ export default function Login() {
             )}
           </form.Field>
 
+          {/* Forgot Password */}
           <div className="flex justify-end">
-            <a
+            <Link
               href="/forgot-password"
-              className="text-sm text-gray-500 hover:text-gray-900"
+              className="text-sm font-medium text-gray-500 transition hover:text-black"
             >
               Forgot password?
-            </a>
+            </Link>
           </div>
 
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-gray-900 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800"
+          {/* Submit Button */}
+          <form.Subscribe
+            selector={(state) => [
+              state.isSubmitting,
+            ]}
           >
-            Sign in
-          </button>
+            {([isSubmitting]) => (
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full rounded-lg bg-black py-3 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isSubmitting ? "Signing in..." : "Sign in"}
+              </button>
+            )}
+          </form.Subscribe>
         </form>
 
-        <p className="mt-6 text-center text-sm text-gray-500">
+        {/* Register Link */}
+        <p className="mt-7 text-center text-sm text-gray-500">
           Don't have an account?{" "}
-          <a
+          <Link
             href="/register"
-            className="font-medium text-gray-900 hover:underline"
+            className="font-semibold text-black hover:underline"
           >
             Create account
-          </a>
+          </Link>
         </p>
+
       </div>
     </div>
   );

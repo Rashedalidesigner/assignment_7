@@ -22,7 +22,7 @@ const navLinks = [
   { name: "About", href: "/about", icon: Info },
 ];
 
-export default function Header() {
+export default function Footer() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
