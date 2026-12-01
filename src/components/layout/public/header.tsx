@@ -9,6 +9,8 @@ import {
   X,
   ArrowRight,
 } from "lucide-react";
+import { useGetMe, useLogout } from "@/hooks";
+import { toast } from "@/components/ui/toast";
 
 const navLinks = [
   { name: "Home", href: "/" },
@@ -20,7 +22,26 @@ const navLinks = [
 
 export default function Header() {
   const [isOpen, setIsOpen] = useState(false);
-
+    const {data, isLoading} = useGetMe();
+    const {mutate:logout}= useLogout();
+const handleLogout = ()=>{
+  logout(undefined,{
+    onSuccess:()=>{
+      toast.add({
+        title: "Logout Successfully",
+        description: "You have been logged out",
+        type:"success"
+      });
+    },
+    onError:(error)=>{
+      toast.add({
+        title: "Logout Failed",
+        description:error.message|| "Something went wrong. plase try again",
+        type:"error"
+      });
+    }
+  });
+};
   return (
     <header className="sticky top-0 z-50 w-full border-b border-gray-200 bg-white text-gray-900">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6">
@@ -58,12 +79,25 @@ export default function Header() {
 
         {/* Desktop Actions */}
         <div className="hidden items-center gap-3 lg:flex">
-          <Link
-            href="/login"
-            className="rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:text-black"
-          >
-            Login
-          </Link>
+          {isLoading && (
+            <div className="h-10 w-20 animate-pulse rounded-lg bg-gray-200" />
+          )}
+          {!isLoading && !data && (
+            <Link
+              href="/login"
+              className="rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:text-black"
+            >
+              Login
+            </Link>
+          )}
+          {!isLoading && data && (
+            <button
+              onClick={handleLogout}
+              className="rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:text-black"
+            >
+              Logout
+            </button>
+          )}
 
           <Link
             href="/register"
@@ -110,13 +144,20 @@ export default function Header() {
             ))}
 
             <div className="flex flex-col gap-3 pt-5">
-              <Link
+              {!isLoading && !data && <Link
                 href="/login"
                 onClick={() => setIsOpen(false)}
                 className="rounded-lg border border-gray-200 px-5 py-3 text-center text-sm font-semibold text-black transition hover:bg-gray-50"
               >
                 Login
-              </Link>
+              </Link>}
+              {!isLoading && data && <Link
+                href="/login"
+                onClick={() => {setIsOpen(false);handleLogout()}}
+                className="rounded-lg border border-gray-200 px-5 py-3 text-center text-sm font-semibold text-black transition hover:bg-gray-50"
+              >
+                Logout
+              </Link>}
 
               <Link
                 href="/register"
