@@ -189,7 +189,7 @@ export default function Header() {
       <div
         className={`overflow-hidden border-t border-gray-200 bg-white transition-all duration-300 ease-in-out md:hidden ${
           isOpen
-            ? "max-h-[500px] opacity-100"
+            ? "max-h-125 opacity-100"
             : "max-h-0 border-transparent opacity-0"
         }`}
       >
