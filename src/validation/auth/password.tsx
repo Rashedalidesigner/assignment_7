@@ -97,6 +97,7 @@ export const verifyEmailSchema = z.object({
     .regex(/^\d{6}$/, "OTP must contain only numbers"),
 });
 
+
 export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;

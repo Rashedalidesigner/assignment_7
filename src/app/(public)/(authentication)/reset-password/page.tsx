@@ -1,385 +1,354 @@
 
 "use client";
 
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "@tanstack/react-form";
 import {
   ArrowLeft,
-  ArrowRight,
-  Building2,
-  Mail,
-  LockKeyhole,
   Eye,
   EyeOff,
+  LockKeyhole,
+  Mail,
   ShieldCheck,
 } from "lucide-react";
-import { ResetPasswordInput, resetPasswordSchema } from "@/validation/auth/password";
 
-export default function ResetPasswordPage() {
+import { Button } from "@/components/ui/button";
+import { useResetPassword } from "@/hooks";
+import { toast } from "@/components/ui/toast";
+import {
+  ResetPasswordInput,
+  resetPasswordSchema,
+} from "@/validation/auth/password";
+
+function ResetPasswordForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // Get email from URL
+  const emailFromUrl = searchParams.get("email") || "";
+
+  const { mutateAsync: resetPassword, isPending } =
+    useResetPassword();
+
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] =
+    useState(false);
 
   const form = useForm({
     defaultValues: {
-      email: "",
+      email: emailFromUrl,
       otp: "",
       password: "",
       confirmPassword: "",
-    } as ResetPasswordInput,
+    } satisfies ResetPasswordInput,
+
+    validators: {
+      onSubmit: resetPasswordSchema,
+    },
 
     onSubmit: async ({ value }) => {
-      const result = resetPasswordSchema.safeParse(value);
-
-      if (!result.success) return;
-
       try {
-        console.log("Reset Password Data:", result.data);
+        const { confirmPassword, password, ...payload } = value;
 
-        // TODO: Connect your reset password API here.
+        const response = await resetPassword({
+          ...payload,
+          email: payload.email.trim().toLowerCase(),
+          otp: payload.otp.trim(),
+          newPassword: password,
+        });
 
-        setSuccess(true);
-      } catch (error) {
-        console.error("Password reset failed:", error);
+        toast.add({
+          title: "Password Reset Successful",
+          description:
+            response?.message ||
+            "Your password has been changed successfully.",
+          type: "success",
+        });
+
+        // Redirect to homepage
+        router.replace("/");
+        router.refresh();
+
+      } catch (error: unknown) {
+        console.error("Reset password failed:", error);
+
+        const apiError = error as {
+          data?: {
+            message?: string;
+            error?: string;
+          };
+          message?: string;
+        };
+
+        toast.add({
+          title: "Password Reset Failed",
+          description:
+            apiError.data?.message ||
+            apiError.data?.error ||
+            apiError.message ||
+            "Unable to reset password. Please try again.",
+          type: "error",
+        });
       }
     },
   });
 
-  const inputClass =
-    "w-full rounded-lg border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm text-black outline-none transition placeholder:text-gray-400 focus:border-black focus:ring-2 focus:ring-black/5";
-
-  const errorClass = "mt-1.5 text-xs text-red-500";
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
       <div className="w-full max-w-md">
 
-        {/* Brand */}
+        {/* Header */}
         <div className="mb-8 text-center">
-          <Link href="/" className="inline-flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-black text-white">
-              <Building2 size={23} />
-            </div>
+          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-black text-white">
+            <LockKeyhole size={27} />
+          </div>
 
-            <span className="text-2xl font-bold tracking-tight text-black">
-              CityCare
-            </span>
-          </Link>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+            Reset Password
+          </h1>
+
+          <p className="mt-2 text-sm text-slate-500">
+            Enter your verification code and create a new password.
+          </p>
         </div>
 
-        {/* Card */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
+        {/* Form */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
 
-          {!success ? (
-            <>
-              {/* Heading */}
-              <div className="mb-7">
-                <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-xl bg-gray-100 text-black">
-                  <ShieldCheck size={26} />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              form.handleSubmit();
+            }}
+            className="space-y-5"
+          >
+
+            {/* Email */}
+            <form.Field name="email">
+              {(field) => (
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Email Address
+                  </label>
+
+                  <div className="relative">
+                    <Mail
+                      size={18}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
+
+                    <input
+                      type="email"
+                      placeholder="Enter your email"
+                      value={field.state.value}
+                      readOnly
+                      className="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm text-slate-600 outline-none"
+                    />
+                  </div>
+
+                  {field.state.meta.errors.map((error, index) => (
+                    <p key={index} className="mt-1 text-xs text-red-500">
+                      {typeof error === "string"
+                        ? error
+                        : error?.message}
+                    </p>
+                  ))}
                 </div>
+              )}
+            </form.Field>
 
-                <h1 className="text-2xl font-bold tracking-tight text-black">
-                  Reset Password
-                </h1>
+            {/* OTP */}
+            <form.Field name="otp">
+              {(field) => (
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Verification OTP
+                  </label>
 
-                <p className="mt-2 text-sm leading-6 text-gray-500">
-                  Enter your email, verification code and create a new secure
-                  password for your account.
-                </p>
-              </div>
+                  <div className="relative">
+                    <ShieldCheck
+                      size={18}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
 
-              {/* Form */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  form.handleSubmit();
-                }}
-                className="space-y-5"
-              >
-                {/* Email */}
-                <form.Field
-                  name="email"
-                  validators={{
-                    onChange: ({ value }) => {
-                      const result =
-                        resetPasswordSchema.shape.email.safeParse(value);
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="Enter 6 digit OTP"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) =>
+                        field.handleChange(
+                          e.target.value.replace(/\D/g, "").slice(0, 6)
+                        )
+                      }
+                      className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-4 text-sm tracking-[0.3em] outline-none transition focus:border-black focus:ring-1 focus:ring-black"
+                    />
+                  </div>
 
-                      return result.success
-                        ? undefined
-                        : result.error.issues[0]?.message;
-                    },
-                  }}
-                >
-                  {(field) => (
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-gray-700">
-                        Email Address
-                      </label>
+                  {field.state.meta.errors.map((error, index) => (
+                    <p key={index} className="mt-1 text-xs text-red-500">
+                      {typeof error === "string"
+                        ? error
+                        : error?.message}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </form.Field>
 
-                      <div className="relative">
-                        <Mail
-                          size={18}
-                          className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                        />
+            {/* New Password */}
+            <form.Field name="password">
+              {(field) => (
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    New Password
+                  </label>
 
-                        <input
-                          type="email"
-                          placeholder="example@email.com"
-                          className={inputClass}
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={(e) =>
-                            field.handleChange(e.target.value)
-                          }
-                        />
-                      </div>
+                  <div className="relative">
+                    <LockKeyhole
+                      size={18}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
 
-                      {field.state.meta.errors.length > 0 && (
-                        <p className={errorClass}>
-                          {field.state.meta.errors.join(", ")}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </form.Field>
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Enter new password"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) =>
+                        field.handleChange(e.target.value)
+                      }
+                      className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-11 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black"
+                    />
 
-                {/* OTP */}
-                <form.Field
-                  name="otp"
-                  validators={{
-                    onChange: ({ value }) => {
-                      const result =
-                        resetPasswordSchema.shape.otp.safeParse(value);
-
-                      return result.success
-                        ? undefined
-                        : result.error.issues[0]?.message;
-                    },
-                  }}
-                >
-                  {(field) => (
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-gray-700">
-                        Verification Code (OTP)
-                      </label>
-
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={6}
-                        placeholder="Enter 6-digit OTP"
-                        className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-center text-lg font-semibold tracking-[0.5em] text-black outline-none transition placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-gray-400 focus:border-black focus:ring-2 focus:ring-black/5"
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(e) =>
-                          field.handleChange(
-                            e.target.value.replace(/\D/g, "").slice(0, 6)
-                          )
-                        }
-                      />
-
-                      {field.state.meta.errors.length > 0 && (
-                        <p className={errorClass}>
-                          {field.state.meta.errors.join(", ")}
-                        </p>
-                      )}
-
-                      <p className="mt-2 text-xs text-gray-400">
-                        Enter the 6-digit verification code sent to your email.
-                      </p>
-                    </div>
-                  )}
-                </form.Field>
-
-                {/* New Password */}
-                <form.Field
-                  name="password"
-                  validators={{
-                    onChange: ({ value }) => {
-                      const result =
-                        resetPasswordSchema.shape.password.safeParse(value);
-
-                      return result.success
-                        ? undefined
-                        : result.error.issues[0]?.message;
-                    },
-                  }}
-                >
-                  {(field) => (
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-gray-700">
-                        New Password
-                      </label>
-
-                      <div className="relative">
-                        <LockKeyhole
-                          size={18}
-                          className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                        />
-
-                        <input
-                          type={showPassword ? "text" : "password"}
-                          placeholder="Enter new password"
-                          className="w-full rounded-lg border border-gray-200 bg-white py-3 pl-11 pr-11 text-sm text-black outline-none transition placeholder:text-gray-400 focus:border-black focus:ring-2 focus:ring-black/5"
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={(e) =>
-                            field.handleChange(e.target.value)
-                          }
-                        />
-
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-black"
-                          aria-label={showPassword ? "Hide password" : "Show password"}
-                        >
-                          {showPassword ? (
-                            <EyeOff size={18} />
-                          ) : (
-                            <Eye size={18} />
-                          )}
-                        </button>
-                      </div>
-
-                      {field.state.meta.errors.length > 0 && (
-                        <p className={errorClass}>
-                          {field.state.meta.errors.join(", ")}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </form.Field>
-
-                {/* Confirm Password */}
-                <form.Field
-                  name="confirmPassword"
-                  validators={{
-                    onChangeListenTo: ["password"],
-                    onChange: ({ value, fieldApi }) => {
-                      if (!value) return "Please confirm your password";
-
-                      return value ===
-                        fieldApi.form.getFieldValue("password")
-                        ? undefined
-                        : "Passwords do not match";
-                    },
-                  }}
-                >
-                  {(field) => (
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-gray-700">
-                        Confirm New Password
-                      </label>
-
-                      <div className="relative">
-                        <LockKeyhole
-                          size={18}
-                          className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                        />
-
-                        <input
-                          type={showConfirmPassword ? "text" : "password"}
-                          placeholder="Confirm new password"
-                          className="w-full rounded-lg border border-gray-200 bg-white py-3 pl-11 pr-11 text-sm text-black outline-none transition placeholder:text-gray-400 focus:border-black focus:ring-2 focus:ring-black/5"
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={(e) =>
-                            field.handleChange(e.target.value)
-                          }
-                        />
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setShowConfirmPassword(!showConfirmPassword)
-                          }
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-black"
-                          aria-label={
-                            showConfirmPassword
-                              ? "Hide confirm password"
-                              : "Show confirm password"
-                          }
-                        >
-                          {showConfirmPassword ? (
-                            <EyeOff size={18} />
-                          ) : (
-                            <Eye size={18} />
-                          )}
-                        </button>
-                      </div>
-
-                      {field.state.meta.errors.length > 0 && (
-                        <p className={errorClass}>
-                          {field.state.meta.errors.join(", ")}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </form.Field>
-
-                {/* Submit */}
-                <form.Subscribe selector={(state) => state.isSubmitting}>
-                  {(isSubmitting) => (
                     <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-black px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-black"
                     >
-                      {isSubmitting
-                        ? "Resetting Password..."
-                        : "Reset Password"}
-
-                      {!isSubmitting && <ArrowRight size={17} />}
+                      {showPassword ? (
+                        <EyeOff size={18} />
+                      ) : (
+                        <Eye size={18} />
+                      )}
                     </button>
-                  )}
-                </form.Subscribe>
-              </form>
+                  </div>
 
-              {/* Back to Login */}
-              <Link
-                href="/login"
-                className="mt-7 flex items-center justify-center gap-2 text-sm font-medium text-gray-500 transition hover:text-black"
-              >
-                <ArrowLeft size={16} />
-                Back to Login
-              </Link>
-            </>
-          ) : (
-            /* Success State */
-            <div className="py-6 text-center">
-              <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-green-50 text-green-600">
-                <ShieldCheck size={32} />
-              </div>
+                  {field.state.meta.errors.map((error, index) => (
+                    <p key={index} className="mt-1 text-xs text-red-500">
+                      {typeof error === "string"
+                        ? error
+                        : error?.message}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </form.Field>
 
-              <h1 className="text-2xl font-bold text-black">
-                Password Reset Successful!
-              </h1>
+            {/* Confirm Password */}
+            <form.Field name="confirmPassword">
+              {(field) => (
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Confirm Password
+                  </label>
 
-              <p className="mt-3 text-sm leading-6 text-gray-500">
-                Your password has been updated successfully. You can now sign
-                in using your new password.
-              </p>
+                  <div className="relative">
+                    <LockKeyhole
+                      size={18}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
 
-              <Link
-                href="/login"
-                className="mt-7 flex w-full items-center justify-center gap-2 rounded-lg bg-black px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-gray-800"
-              >
-                Go to Login
-                <ArrowRight size={17} />
-              </Link>
-            </div>
-          )}
+                    <input
+                      type={
+                        showConfirmPassword ? "text" : "password"
+                      }
+                      placeholder="Confirm your password"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) =>
+                        field.handleChange(e.target.value)
+                      }
+                      className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-11 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowConfirmPassword(!showConfirmPassword)
+                      }
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-black"
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff size={18} />
+                      ) : (
+                        <Eye size={18} />
+                      )}
+                    </button>
+                  </div>
+
+                  {field.state.meta.errors.map((error, index) => (
+                    <p key={index} className="mt-1 text-xs text-red-500">
+                      {typeof error === "string"
+                        ? error
+                        : error?.message}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </form.Field>
+
+            {/* Submit */}
+            <form.Subscribe selector={(state) => state.canSubmit}>
+              {(canSubmit) => (
+                <Button
+                  type="submit"
+                  disabled={!canSubmit || isPending}
+                  className="h-12 w-full bg-black text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isPending
+                    ? "Resetting Password..."
+                    : "Reset Password"}
+                </Button>
+              )}
+            </form.Subscribe>
+
+          </form>
+
+          <div className="mt-6 border-t border-slate-100 pt-5">
+            <Link
+              href="/forgot-password"
+              className="flex items-center justify-center gap-2 text-sm font-medium text-slate-600 transition hover:text-black"
+            >
+              <ArrowLeft size={16} />
+              Back to Forgot Password
+            </Link>
+          </div>
         </div>
 
-        {/* Footer */}
-        <p className="mt-6 text-center text-xs text-gray-400">
-          © 2026 CityCare. All rights reserved.
+        <p className="mt-6 text-center text-xs text-slate-400">
+          CityCare — Public Service Management Platform
         </p>
       </div>
     </div>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center">
+          Loading...
+        </div>
+      }
+    >
+      <ResetPasswordForm />
+    </Suspense>
   );
 }

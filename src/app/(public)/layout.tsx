@@ -1,6 +1,6 @@
 import Footer from '@/components/layout/public/footer'
 import Header from '@/components/layout/public/header'
-import React, { ReactNode } from 'react'
+import { ReactNode } from 'react'
 
 const layout = ({children}:{children:ReactNode}) => {
   return (

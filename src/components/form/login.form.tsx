@@ -1,21 +1,45 @@
+
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { useForm } from "@tanstack/react-form";
-import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  GoogleLogin,
+  type CredentialResponse,
+} from "@react-oauth/google";
+
+import {
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+} from "lucide-react";
 
 import { LoginInput, loginSchema } from "@/validation/auth/password";
-import { useRouter } from "next/navigation";
 import { toast } from "../ui/toast";
-import { useLogin } from "@/hooks";
+import { useLogin, useGoogleOAuth } from "@/hooks";
 
 export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
-  const { mutate: login, isPending: loginPending } = useLogin();
-  const router = useRouter();
 
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  const {
+    mutate: login,
+    isPending: loginPending,
+  } = useLogin();
+
+  const {
+    mutate: googleOAuth,
+    isPending: googlePending,
+  } = useGoogleOAuth();
+
+  // Normal email and password login
   const form = useForm({
     defaultValues: {
       email: "",
@@ -26,39 +50,96 @@ export default function Login() {
       const result = loginSchema.safeParse(value);
 
       if (!result.success) {
+        toast.add({
+          title: "Validation failed",
+          description: "Please check your email and password.",
+          type: "error",
+        });
         return;
       }
 
-      console.log("Login data:", result.data);
+      login(result.data, {
+        onSuccess: async () => {
+          await queryClient.invalidateQueries();
 
-      const loginData = {
-        email: value.email,
-        password: value.password,
-      };
-
-      login(loginData, {
-        onSuccess: (res) => {
           toast.add({
-            title: "Login Successfully",
-            description: "Welcome back",
-            type:"success"
+            title: "Login Successful",
+            description: "Welcome back!",
+            type: "success",
           });
-          router.push("/");
+
+          router.replace("/");
+          router.refresh();
         },
-        onError: (error) => {
+
+        onError: (error: Error) => {
           toast.add({
-            title: "Authorization failure",
-            description:error.message|| "Something went wrong. plase try again",
-            type:"error"
+            title: "Authorization Failed",
+            description:
+              error?.message || "Something went wrong. Please try again.",
+            type: "error",
           });
         },
       });
     },
   });
 
+  // Google login success
+  const handleGoogleSuccess = (
+    credentialResponse: CredentialResponse
+  ) => {
+    const idToken = credentialResponse.credential;
+
+    if (!idToken) {
+      toast.add({
+        title: "Google Login Failed",
+        description: "Google did not return an ID token.",
+        type: "error",
+      });
+      return;
+    }
+
+    googleOAuth(
+      { idToken },
+      {
+        onSuccess: async () => {
+          await queryClient.invalidateQueries();
+
+          toast.add({
+            title: "Google Login Successful",
+            description: "Welcome! You are now logged in.",
+            type: "success",
+          });
+
+          router.replace("/");
+          router.refresh();
+        },
+
+        onError: (error: Error) => {
+          toast.add({
+            title: "Google Login Failed",
+            description:
+              error?.message || "Unable to login with Google.",
+            type: "error",
+          });
+        },
+      }
+    );
+  };
+
+  // Google login error
+  const handleGoogleError = () => {
+    toast.add({
+      title: "Google Login Failed",
+      description: "Google authentication was unsuccessful.",
+      type: "error",
+    });
+  };
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F5F6F8] px-4 py-10">
       <div className="w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-7 shadow-sm">
+
         {/* Header */}
         <div className="mb-8">
           <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-black text-white">
@@ -83,12 +164,13 @@ export default function Login() {
           }}
           className="space-y-5"
         >
-          {/* Email Field */}
+          {/* Email */}
           <form.Field
             name="email"
             validators={{
               onChange: ({ value }) => {
-                const result = loginSchema.shape.email.safeParse(value);
+                const result =
+                  loginSchema.shape.email.safeParse(value);
 
                 return result.success
                   ? undefined
@@ -116,7 +198,9 @@ export default function Login() {
                     type="email"
                     autoComplete="email"
                     value={field.state.value}
-                    onChange={(e) => field.handleChange(e.target.value)}
+                    onChange={(e) =>
+                      field.handleChange(e.target.value)
+                    }
                     onBlur={field.handleBlur}
                     placeholder="name@example.com"
                     className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black"
@@ -132,12 +216,13 @@ export default function Login() {
             )}
           </form.Field>
 
-          {/* Password Field */}
+          {/* Password */}
           <form.Field
             name="password"
             validators={{
               onChange: ({ value }) => {
-                const result = loginSchema.shape.password.safeParse(value);
+                const result =
+                  loginSchema.shape.password.safeParse(value);
 
                 return result.success
                   ? undefined
@@ -165,7 +250,9 @@ export default function Login() {
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     value={field.state.value}
-                    onChange={(e) => field.handleChange(e.target.value)}
+                    onChange={(e) =>
+                      field.handleChange(e.target.value)
+                    }
                     onBlur={field.handleBlur}
                     placeholder="Enter your password"
                     className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-11 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black"
@@ -173,13 +260,21 @@ export default function Login() {
 
                   <button
                     type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
+                    onClick={() =>
+                      setShowPassword((prev) => !prev)
+                    }
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-black"
                     aria-label={
-                      showPassword ? "Hide password" : "Show password"
+                      showPassword
+                        ? "Hide password"
+                        : "Show password"
                     }
                   >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
                   </button>
                 </div>
 
@@ -202,21 +297,57 @@ export default function Login() {
             </Link>
           </div>
 
-          {/* Submit Button */}
-          <form.Subscribe selector={(state) => [state.isSubmitting]}>
-            {([isSubmitting]) => (
-              <button
-                type="submit"
-                disabled={loginPending}
-                className="w-full rounded-lg bg-black py-3 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isSubmitting ? "Signing in..." : "Sign in"}
-              </button>
-            )}
-          </form.Subscribe>
+          {/* Submit */}
+          <button
+            type="submit"
+            disabled={loginPending || googlePending}
+            className="w-full rounded-lg bg-black py-3 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loginPending ? "Signing in..." : "Sign in"}
+          </button>
         </form>
 
-        {/* Register Link */}
+        {/* Divider */}
+        <div className="my-6 flex items-center gap-3">
+          <div className="h-px flex-1 bg-gray-200" />
+
+          <span className="text-xs font-medium text-gray-400">
+            OR CONTINUE WITH
+          </span>
+
+          <div className="h-px flex-1 bg-gray-200" />
+        </div>
+
+        {/* Google Login */}
+        <div className="relative flex justify-center">
+          {/* Keep GoogleLogin mounted */}
+          <div
+            className={
+              googlePending
+                ? "pointer-events-none opacity-40"
+                : ""
+            }
+          >
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={handleGoogleError}
+              theme="outline"
+              size="large"
+              shape="rectangular"
+              text="continue_with"
+              width="320"
+            />
+          </div>
+
+          {/* Loading overlay */}
+          {googlePending && (
+            <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-white/80 text-sm font-medium text-gray-600">
+              Signing in with Google...
+            </div>
+          )}
+        </div>
+
+        {/* Register */}
         <p className="mt-7 text-center text-sm text-gray-500">
           Don't have an account?{" "}
           <Link

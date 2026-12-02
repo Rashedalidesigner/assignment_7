@@ -15,18 +15,5 @@ const apiClient = ofetch.create({
   },
 });
 
-export const logoutUser = async () => {
-  return apiClient("/auth/logout", {
-    method: "POST",
-    credentials: "include",
-  });
-};
-
-export const getCurrentUser = async () => {
-  return apiClient("/auth/me", {
-    method: "GET",
-    credentials: "include",
-  });
-};
 
 export default apiClient;

@@ -3,7 +3,16 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+
 import { useForm } from "@tanstack/react-form";
+import { useQueryClient } from "@tanstack/react-query";
+
+import {
+  GoogleLogin,
+  type CredentialResponse,
+} from "@react-oauth/google";
+
 import {
   Eye,
   EyeOff,
@@ -14,13 +23,35 @@ import {
   ArrowRight,
   Building2,
 } from "lucide-react";
-import { RegisterInput, registerSchema } from "@/validation/auth/password";
 
+import {
+  RegisterInput,
+  registerSchema,
+} from "@/validation/auth/password";
+
+import { useRegister, useGoogleOAuth } from "@/hooks";
+import { toast } from "../ui/toast";
 
 export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  // Email registration
+  const {
+    mutate: register,
+    isPending: registerPending,
+  } = useRegister();
+
+  // Google registration/login
+  const {
+    mutate: googleOAuth,
+    isPending: googlePending,
+  } = useGoogleOAuth();
+
+  // Form setup
   const form = useForm({
     defaultValues: {
       name: "",
@@ -34,15 +65,93 @@ export default function RegisterPage() {
       const result = registerSchema.safeParse(value);
 
       if (!result.success) {
-        console.log(result.error.flatten().fieldErrors);
+        toast.add({
+          title: "Validation Failed",
+          description: "Please check your registration information.",
+          type: "error",
+        });
         return;
       }
 
-      console.log("Registration Data:", result.data);
+      // Do not send confirmPassword to backend
+      const { confirmPassword, ...registerData } = result.data;
 
-      // TODO: Connect your registration API here.
+      register(registerData, {
+        onSuccess: async () => {
+          await queryClient.invalidateQueries();
+
+          toast.add({
+            title: "Registration Successful",
+            description: "Your account has been created successfully.",
+            type: "success",
+          });
+
+          router.push("/verify-email");
+        },
+
+        onError: (error: Error) => {
+          toast.add({
+            title: "Registration Failed",
+            description:
+              error?.message || "Unable to create your account.",
+            type: "error",
+          });
+        },
+      });
     },
   });
+
+  // Google registration/login success
+  const handleGoogleSuccess = (
+    credentialResponse: CredentialResponse
+  ) => {
+    const idToken = credentialResponse.credential;
+
+    if (!idToken) {
+      toast.add({
+        title: "Google Authentication Failed",
+        description: "Google did not return an ID token.",
+        type: "error",
+      });
+      return;
+    }
+
+    googleOAuth(
+      { idToken },
+      {
+        onSuccess: async () => {
+          await queryClient.invalidateQueries();
+
+          toast.add({
+            title: "Google Registration Successful",
+            description: "Your account is ready. Welcome!",
+            type: "success",
+          });
+
+          router.replace("/");
+          router.refresh();
+        },
+
+        onError: (error: Error) => {
+          toast.add({
+            title: "Google Registration Failed",
+            description:
+              error?.message || "Unable to register with Google.",
+            type: "error",
+          });
+        },
+      }
+    );
+  };
+
+  // Google authentication error
+  const handleGoogleError = () => {
+    toast.add({
+      title: "Google Authentication Failed",
+      description: "Google authentication was unsuccessful.",
+      type: "error",
+    });
+  };
 
   const inputClass =
     "w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-black outline-none transition placeholder:text-gray-400 focus:border-black focus:ring-2 focus:ring-black/5";
@@ -85,12 +194,15 @@ export default function RegisterPage() {
             }}
             className="space-y-5"
           >
+
             {/* Full Name */}
             <form.Field
               name="name"
               validators={{
                 onChange: ({ value }) => {
-                  const result = registerSchema.shape.name.safeParse(value);
+                  const result =
+                    registerSchema.shape.name.safeParse(value);
+
                   return result.success
                     ? undefined
                     : result.error.issues[0]?.message;
@@ -111,11 +223,14 @@ export default function RegisterPage() {
 
                     <input
                       type="text"
+                      autoComplete="name"
                       placeholder="Enter your full name"
                       className={`${inputClass} pl-10`}
                       value={field.state.value}
                       onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
+                      onChange={(e) =>
+                        field.handleChange(e.target.value)
+                      }
                     />
                   </div>
 
@@ -133,7 +248,9 @@ export default function RegisterPage() {
               name="email"
               validators={{
                 onChange: ({ value }) => {
-                  const result = registerSchema.shape.email.safeParse(value);
+                  const result =
+                    registerSchema.shape.email.safeParse(value);
+
                   return result.success
                     ? undefined
                     : result.error.issues[0]?.message;
@@ -154,11 +271,14 @@ export default function RegisterPage() {
 
                     <input
                       type="email"
+                      autoComplete="email"
                       placeholder="example@email.com"
                       className={`${inputClass} pl-10`}
                       value={field.state.value}
                       onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
+                      onChange={(e) =>
+                        field.handleChange(e.target.value)
+                      }
                     />
                   </div>
 
@@ -176,7 +296,9 @@ export default function RegisterPage() {
               name="phone"
               validators={{
                 onChange: ({ value }) => {
-                  const result = registerSchema.shape.phone.safeParse(value);
+                  const result =
+                    registerSchema.shape.phone.safeParse(value);
+
                   return result.success
                     ? undefined
                     : result.error.issues[0]?.message;
@@ -197,11 +319,14 @@ export default function RegisterPage() {
 
                     <input
                       type="tel"
+                      autoComplete="tel"
                       placeholder="01XXXXXXXXX"
                       className={`${inputClass} pl-10`}
                       value={field.state.value}
                       onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
+                      onChange={(e) =>
+                        field.handleChange(e.target.value)
+                      }
                     />
                   </div>
 
@@ -219,7 +344,9 @@ export default function RegisterPage() {
               name="password"
               validators={{
                 onChange: ({ value }) => {
-                  const result = registerSchema.shape.password.safeParse(value);
+                  const result =
+                    registerSchema.shape.password.safeParse(value);
+
                   return result.success
                     ? undefined
                     : result.error.issues[0]?.message;
@@ -240,20 +367,31 @@ export default function RegisterPage() {
 
                     <input
                       type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
                       placeholder="Create a strong password"
                       className={`${inputClass} px-10`}
                       value={field.state.value}
                       onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
+                      onChange={(e) =>
+                        field.handleChange(e.target.value)
+                      }
                     />
 
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
+                      onClick={() =>
+                        setShowPassword((prev) => !prev)
+                      }
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-black"
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
                     >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      {showPassword ? (
+                        <EyeOff size={18} />
+                      ) : (
+                        <Eye size={18} />
+                      )}
                     </button>
                   </div>
 
@@ -272,7 +410,9 @@ export default function RegisterPage() {
               validators={{
                 onChangeListenTo: ["password"],
                 onChange: ({ value, fieldApi }) => {
-                  if (!value) return "Please confirm your password";
+                  if (!value) {
+                    return "Please confirm your password";
+                  }
 
                   return value === fieldApi.form.getFieldValue("password")
                     ? undefined
@@ -294,17 +434,20 @@ export default function RegisterPage() {
 
                     <input
                       type={showConfirmPassword ? "text" : "password"}
+                      autoComplete="new-password"
                       placeholder="Confirm your password"
                       className={`${inputClass} px-10`}
                       value={field.state.value}
                       onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
+                      onChange={(e) =>
+                        field.handleChange(e.target.value)
+                      }
                     />
 
                     <button
                       type="button"
                       onClick={() =>
-                        setShowConfirmPassword(!showConfirmPassword)
+                        setShowConfirmPassword((prev) => !prev)
                       }
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-black"
                       aria-label={
@@ -333,31 +476,69 @@ export default function RegisterPage() {
             {/* Terms */}
             <p className="text-xs leading-5 text-gray-500">
               By creating an account, you agree to our{" "}
-              <Link href="/terms" className="font-medium text-black underline">
+              <Link
+                href="/terms"
+                className="font-medium text-black underline"
+              >
                 Terms of Service
               </Link>{" "}
               and{" "}
-              <Link href="/privacy" className="font-medium text-black underline">
+              <Link
+                href="/privacy"
+                className="font-medium text-black underline"
+              >
                 Privacy Policy
               </Link>.
             </p>
 
             {/* Submit */}
-            <form.Subscribe
-              selector={(state) => state.isSubmitting}
+            <button
+              type="submit"
+              disabled={registerPending || googlePending}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-black px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {(isSubmitting) => (
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-black px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmitting ? "Creating Account..." : "Create Account"}
-                  {!isSubmitting && <ArrowRight size={17} />}
-                </button>
-              )}
-            </form.Subscribe>
+              {registerPending ? "Creating Account..." : "Create Account"}
+              {!registerPending && <ArrowRight size={17} />}
+            </button>
           </form>
+
+          {/* Divider */}
+          <div className="my-6 flex items-center gap-3">
+            <div className="h-px flex-1 bg-gray-200" />
+
+            <span className="text-xs font-medium text-gray-400">
+              OR CONTINUE WITH
+            </span>
+
+            <div className="h-px flex-1 bg-gray-200" />
+          </div>
+
+          {/* Google Registration */}
+          <div className="relative flex justify-center">
+            <div
+              className={
+                googlePending || registerPending
+                  ? "pointer-events-none opacity-40"
+                  : ""
+              }
+            >
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={handleGoogleError}
+                theme="outline"
+                size="large"
+                shape="rectangular"
+                text="signup_with"
+                width="320"
+              />
+            </div>
+
+            {googlePending && (
+              <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-white/80 text-sm font-medium text-gray-600">
+                Creating your account...
+              </div>
+            )}
+          </div>
 
           {/* Login Link */}
           <p className="mt-6 text-center text-sm text-gray-500">
@@ -371,6 +552,7 @@ export default function RegisterPage() {
           </p>
         </div>
 
+        {/* Footer */}
         <p className="mt-6 text-center text-xs text-gray-400">
           © 2026 CityCare. All rights reserved.
         </p>
