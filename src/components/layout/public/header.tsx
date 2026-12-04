@@ -36,15 +36,11 @@ export default function Header() {
 
   // User data is the single source of truth
   const isLoggedIn = Boolean(user);
-
-  // Recheck authentication whenever the route changes.
-  // This helps after login redirects back from /login.
   useEffect(() => {
     if (pathname !== "/login" && pathname !== "/register") {
       refetchUser();
     }
   }, [pathname, refetchUser]);
-  console.log(user, isLoading, isLoggedIn);
 
   const navLinks = [
     { name: "Home", href: "/" },
