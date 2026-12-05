@@ -3,15 +3,9 @@
 
 import { useState } from "react";
 
-
-import {
-  useTechnicians,
-  useTechnicianApplication,
-  useApproveTechnician,
-  useDeleteTechnician,
-} from "@/hooks";
 import ManagementForm, { FormField } from "@/components/admin/AdminManagementForm";
 import ManagementTable from "@/components/admin/DataTable";
+import { useApproveTechnician, useDeleteTechnician, useTechnicianApplication, useTechnicians } from "@/hooks/technician.hook";
 
 const fields: FormField[] = [
   { name: "name", label: "Name", required: true },

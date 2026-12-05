@@ -3,18 +3,13 @@
 
 import { useState } from "react";
 
-import {
-  useStaff,
-  useStaffApplication,
-  useApproveStaff,
-  useDeleteStaff,
-} from "@/hooks";
 
 import ManagementForm, {
   FormField,
 } from "@/components/admin/AdminManagementForm";
 
 import ManagementTable from "@/components/admin/DataTable";
+import { useApproveStaff, useDeleteStaff, useStaff, useStaffApplication } from "@/hooks/staff.hook";
 
 const fields: FormField[] = [
   {

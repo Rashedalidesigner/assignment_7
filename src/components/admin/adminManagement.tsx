@@ -65,7 +65,7 @@ export default function ManagementPage({
           title={selected ? `Update ${title}` : `Create ${title}`}
           fields={fields}
           initialData={selected ?? {}}
-          isPending={Boolean(isPending)}
+          loading={Boolean(isPending)}
           onSubmit={handleSubmit}
           onCancel={closeForm}
         />

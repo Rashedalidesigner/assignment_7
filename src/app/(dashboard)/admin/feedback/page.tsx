@@ -14,8 +14,8 @@ import {
   Loader2,
   MessageCircle,
 } from "lucide-react";
+import { useDeleteFeedback, useFeedbacks } from "@/hooks/feedback.hook";
 
-import { useFeedbacks, useDeleteFeedback } from "@/hooks";
 
 function getArray(response: any): any[] {
   if (Array.isArray(response)) return response;
@@ -114,7 +114,7 @@ export default function FeedbacksPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[400px] items-center justify-center">
+      <div className="flex min-h-100 items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-gray-600" />
       </div>
     );
@@ -305,7 +305,7 @@ export default function FeedbacksPage() {
                     </p>
 
                     {/* Comment */}
-                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">
+                    <p className="mt-2 whitespace-pre-wrap wrap-break-word text-sm leading-6 text-gray-700">
                       {feedback.comment ||
                         feedback.message ||
                         feedback.description ||

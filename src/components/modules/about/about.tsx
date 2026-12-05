@@ -95,7 +95,7 @@ export default function AboutSection() {
             <div className="relative grid grid-cols-2 gap-4">
 
               {/* Main Card */}
-              <div className="col-span-2 rounded-2xl border border-gray-200 bg-white p-7 shadow-xl shadow-black/[0.04] sm:p-9">
+              <div className="col-span-2 rounded-2xl border border-gray-200 bg-white p-7 shadow-xl shadow-black/4 sm:p-9">
 
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-black text-white">

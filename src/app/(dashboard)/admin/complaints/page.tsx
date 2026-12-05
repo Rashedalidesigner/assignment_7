@@ -4,15 +4,11 @@
 
 import ManagementPage from "@/components/admin/adminManagement";
 import { FormField } from "@/components/admin/AdminManagementForm";
-import {
-  useComplaints,
-  useCategories,
-  useLocations,
-  useDepartments,
-  useCreateComplaint,
-  useUpdateComplaint,
-  useDeleteComplaint,
-} from "@/hooks";
+import { useCategories } from "@/hooks/category.hook";
+import { useComplaints, useCreateComplaint, useDeleteComplaint, useUpdateComplaint } from "@/hooks/complaint.hook";
+import { useDepartments } from "@/hooks/department.hook";
+import { useLocations } from "@/hooks/location.hook";
+
 
 export default function ComplaintsPage() {
   const query = useComplaints();

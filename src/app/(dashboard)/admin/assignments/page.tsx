@@ -4,19 +4,15 @@
 
 import ManagementPage from "@/components/admin/adminManagement";
 import { FormField } from "@/components/admin/AdminManagementForm";
-import {
-  useAssignments,
-  useTechnicians,
-  useComplaints,
-  useCreateAssignment,
-  useUpdateAssignment,
-  useDeleteAssignment,
-} from "@/hooks";
+import { useAssignments, useCreateAssignment, useDeleteAssignment, useUpdateAssignment } from "@/hooks/assignment.hook";
+import { useComplaints } from "@/hooks/complaint.hook";
+import { useTechnicians } from "@/hooks/technician.hook";
 
 export default function AssignmentsPage() {
   const query = useAssignments();
   const technicianQuery = useTechnicians();
   const complaintQuery = useComplaints();
+
 
   const create = useCreateAssignment();
   const update = useUpdateAssignment();

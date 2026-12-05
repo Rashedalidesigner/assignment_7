@@ -3,12 +3,10 @@
 
 import { useState } from "react";
 
-import {
-  useAttachments,
-  useCreateAttachment,
-} from "@/hooks";
+
 import ManagementForm, { FormField } from "@/components/admin/AdminManagementForm";
 import ManagementTable from "@/components/admin/DataTable";
+import { useAttachments, useCreateAttachment } from "@/hooks/attachment.hook";
 
 const fields: FormField[] = [
   {
@@ -41,7 +39,7 @@ export default function AttachmentsPage() {
       <ManagementForm
         title="Upload Attachment"
         fields={fields}
-        isPending={create.isPending}
+        loading={create.isPending}
         onSubmit={handleSubmit}
         onCancel={() => setShowForm(false)}
       />

@@ -4,12 +4,8 @@
 
 import ManagementPage from "@/components/admin/adminManagement";
 import { FormField } from "@/components/admin/AdminManagementForm";
-import {
-  useDepartments,
-  useCreateDepartment,
-  useUpdateDepartment,
-  useDeleteDepartment,
-} from "@/hooks";
+import { useCreateDepartment, useDeleteDepartment, useDepartments, useUpdateDepartment } from "@/hooks/department.hook";
+
 
 const fields: FormField[] = [
   { name: "name", label: "Department Name", required: true },

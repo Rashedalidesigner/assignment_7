@@ -4,13 +4,8 @@
 
 import ManagementPage from "@/components/admin/adminManagement";
 import { FormField } from "@/components/admin/AdminManagementForm";
-import {
-  useCategories,
-  useDepartments,
-  useCreateCategory,
-  useUpdateCategory,
-  useDeleteCategory,
-} from "@/hooks";
+import { useCategories, useCreateCategory, useDeleteCategory, useUpdateCategory } from "@/hooks/category.hook";
+import { useDepartments } from "@/hooks/department.hook";
 
 export default function CategoriesPage() {
   const query = useCategories();

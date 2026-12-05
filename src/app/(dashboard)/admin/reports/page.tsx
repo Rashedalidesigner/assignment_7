@@ -16,12 +16,12 @@ import {
 } from "lucide-react";
 
 import {
-  useComplaints,
   useGetAllUsers,
-  useDepartments,
-  useAssignments,
 } from "@/hooks";
 import { Chart } from "@/components/ui/chart";
+import { useComplaints } from "@/hooks/complaint.hook";
+import { useDepartments } from "@/hooks/department.hook";
+import { useAssignments } from "@/hooks/assignment.hook";
 
 // Extract array from common API response formats
 function getArray(response: any): any[] {
