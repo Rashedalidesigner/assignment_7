@@ -1,11 +1,15 @@
-"use client";
 
 import StaffLayout from "@/components/staff/StaffLayout";
+import RoleAuthGuard from "@/components/auth/RoleAuthGuard";
 
 export default function Layout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <StaffLayout>{children}</StaffLayout>;
+  return (
+    <RoleAuthGuard allowedRoles={["DEPARTMENT_STAFF"]}>
+      <StaffLayout>{children}</StaffLayout>
+    </RoleAuthGuard>
+  );
 }
