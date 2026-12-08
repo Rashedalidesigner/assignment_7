@@ -14,12 +14,12 @@ import {
 } from "lucide-react";
 
 import { toast } from "@/components/ui/toast";
-import { useDepartments, useStaffApplication } from "@/hooks";
 import { staffApplicationSchema } from "@/validation/staff/staff";
+import { useStaffApplication } from "@/hooks/staff.hook";
+import { useDepartments } from "@/hooks/department.hook";
 
 const DEPARTMENT_ROLES = [
-  { value: "DEPARTMENT_HEAD", label: "Department Head" },
-  { value: "SUPERVISOR", label: "Supervisor" },
+  { value: "ZONE_HEAD", label: "Zone Head" },
   { value: "STAFF", label: "Staff" },
   { value: "FIELD_OFFICER", label: "Field Officer" },
 ] as const;
@@ -28,11 +28,9 @@ const inputClass =
   "w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100";
 
 type DepartmentRole =
-  | "DEPARTMENT_HEAD"
-  | "SUPERVISOR"
+  | "ZONE_HEAD"
   | "STAFF"
   | "FIELD_OFFICER";
-
 export default function ApplyStaffPage() {
   const router = useRouter();
   const { mutateAsync, isPending } = useStaffApplication();
@@ -86,8 +84,7 @@ export default function ApplyStaffPage() {
             "Your staff application has been submitted successfully.",
           type: "success",
         });
-
-        router.push("/");
+        router.push("/login");
       } catch (error: any) {
         toast.add({
           title: "Application Failed",

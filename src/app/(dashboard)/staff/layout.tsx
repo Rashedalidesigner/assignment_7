@@ -8,7 +8,7 @@ export default function Layout({
   children: React.ReactNode;
 }) {
   return (
-    <RoleAuthGuard allowedRoles={["DEPARTMENT_STAFF"]}>
+    <RoleAuthGuard allowedRoles={["DEPARTMENT_STAFF","ZONE_HEAD"]}>
       <StaffLayout>{children}</StaffLayout>
     </RoleAuthGuard>
   );

@@ -1,16 +1,11 @@
+
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Search, ChevronLeft, ChevronRight, Check, Trash2 } from "lucide-react";
-import { Table } from "../ui/table";
-
-interface Column {
-  key: string;
-  label: string;
-}
+import { useMemo, useState } from "react";
+import Table, { type Column } from "@/components/ui/table";
 
 interface ManagementTableProps {
-  title: string;
+  title?: string;
   columns: Column[];
   data: any[];
   loading?: boolean;
@@ -20,20 +15,10 @@ interface ManagementTableProps {
   pageSize?: number;
 }
 
-/**
- * Access nested object values.
- * Example: getNestedValue(item, "user.name")
- */
-const getNestedValue = (obj: any, path: string): any => {
-  return path.split(".").reduce((value, key) => {
-    return value?.[key];
-  }, obj);
-};
-
 export default function ManagementTable({
   title,
   columns,
-  data,
+  data = [],
   loading = false,
   onEdit,
   onDelete,
@@ -41,108 +26,102 @@ export default function ManagementTable({
   pageSize = 10,
 }: ManagementTableProps) {
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(1);
 
-  // Search data, including nested properties
+  const getNestedValue = (obj: any, path: string) =>
+    path.split(".").reduce((value, key) => value?.[key], obj);
+
   const filteredData = useMemo(() => {
-    const rows = Array.isArray(data) ? data : [];
+    const term = search.trim().toLowerCase();
 
-    return rows.filter((item) =>
-      columns.some((column) => {
-        const value = getNestedValue(item, column.key);
+    if (!term) return data;
 
-        return String(value ?? "")
+    return data.filter((item) =>
+      columns.some((column) =>
+        String(getNestedValue(item, column.key) ?? "")
           .toLowerCase()
-          .includes(search.toLowerCase());
-      }),
+          .includes(term),
+      ),
     );
-  }, [data, columns, search]);
+  }, [data, search, columns]);
 
-  // Pagination
-  const totalPages = Math.max(1, Math.ceil(filteredData.length / pageSize));
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredData.length / pageSize),
+  );
 
-  const paginatedData = useMemo(() => {
-    const startIndex = (page - 1) * pageSize;
+  const safePage = Math.min(currentPage, totalPages);
 
-    return filteredData.slice(startIndex, startIndex + pageSize);
-  }, [filteredData, page, pageSize]);
-
-  // Reset page when search changes
-  useEffect(() => {
-    setPage(1);
-  }, [search]);
-
-  // Keep page valid when data changes
-  useEffect(() => {
-    setPage((currentPage) => Math.min(currentPage, totalPages));
-  }, [totalPages]);
+  const paginatedData = filteredData.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize,
+  );
 
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
-      {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-gray-200 p-5 dark:border-gray-700 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-            {title}
-          </h2>
+    <div className="space-y-5">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        {title && (
+          <h2 className="text-xl font-bold text-gray-900">{title}</h2>
+        )}
 
-          <p className="mt-1 text-sm text-gray-500">
-            Total: {filteredData.length} records
-          </p>
-        </div>
-
-        {/* Search */}
-        <div className="relative w-full sm:w-72">
-          <Search
-            size={18}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-          />
-
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search records..."
-            className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-10 pr-3 text-sm text-gray-900 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-          />
-        </div>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setCurrentPage(1);
+          }}
+          placeholder="Search records..."
+          className="w-full rounded-lg border px-4 py-2.5 text-sm outline-none focus:border-blue-500 sm:max-w-xs"
+        />
       </div>
 
-      {/* Table */}
-      <Table columns={columns}onEdit={onEdit}onDelete={onDelete}onApprove={onApprove}loading={loading}paginatedData={paginatedData}getNestedValue={getNestedValue}/>
+      {loading ? (
+        <div className="rounded-lg border p-10 text-center text-gray-500">
+          Loading records...
+        </div>
+      ) : (
+        <Table
+          columns={columns}
+          data={paginatedData}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onApprove={onApprove}
+          getNestedValue={getNestedValue}
+        />
+      )}
 
-      {/* Pagination */}
-      {!loading && filteredData.length > 0 && (
-        <div className="flex flex-col gap-3 border-t border-gray-200 px-5 py-4 dark:border-gray-700 sm:flex-row sm:items-center sm:justify-between">
+      {!loading && (
+        <div className="flex items-center justify-between">
           <p className="text-sm text-gray-500">
-            Showing {(page - 1) * pageSize + 1}–
-            {Math.min(page * pageSize, filteredData.length)} of{" "}
+            Showing {filteredData.length === 0 ? 0 : (safePage - 1) * pageSize + 1}
+            {" - "}
+            {Math.min(safePage * pageSize, filteredData.length)}
+            {" of "}
             {filteredData.length}
           </p>
 
-          <div className="flex items-center gap-2">
+          <div className="flex gap-2">
             <button
               type="button"
-              disabled={page === 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              className="rounded-lg border border-gray-300 p-2 text-gray-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300"
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((page) => page - 1)}
+              className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40"
             >
-              <ChevronLeft size={18} />
+              Previous
             </button>
 
-            <span className="px-3 text-sm text-gray-600 dark:text-gray-300">
-              Page {page} of {totalPages}
+            <span className="px-3 py-2 text-sm">
+              {safePage} / {totalPages}
             </span>
 
             <button
               type="button"
-              disabled={page === totalPages}
-              onClick={() =>
-                setPage((current) => Math.min(totalPages, current + 1))
-              }
-              className="rounded-lg border border-gray-300 p-2 text-gray-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:text-gray-300"
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((page) => page + 1)}
+              className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40"
             >
-              <ChevronRight size={18} />
+              Next
             </button>
           </div>
         </div>

@@ -1,11 +1,17 @@
-
 "use client";
 
 import { useState } from "react";
 
-import ManagementForm, { FormField } from "@/components/admin/AdminManagementForm";
+import ManagementForm, {
+  FormField,
+} from "@/components/admin/AdminManagementForm";
 import ManagementTable from "@/components/admin/DataTable";
-import { useApproveTechnician, useDeleteTechnician, useTechnicianApplication, useTechnicians } from "@/hooks/technician.hook";
+import {
+  useApproveTechnician,
+  useDeleteTechnician,
+  useTechnicianApplication,
+  useTechnicians,
+} from "@/hooks/technician.hook";
 
 const fields: FormField[] = [
   { name: "name", label: "Name", required: true },
@@ -55,9 +61,8 @@ export default function TechniciansPage() {
         onCancel={() => setShowForm(false)}
       />
     );
-
   }
-// console.log(query.data?.data)
+  // console.log(query.data?.data)
   return (
     <div className="space-y-5">
       <div className="flex justify-end">
@@ -69,8 +74,6 @@ export default function TechniciansPage() {
         </button>
       </div>
 
-      
-
       <ManagementTable
         title="Technicians Management"
         columns={[
@@ -79,11 +82,13 @@ export default function TechniciansPage() {
           { key: "user.phone", label: "Phone" },
           { key: "specialization", label: "Specialization" },
           { key: "experienceYears", label: "Experience" },
+          {key:"zone.name",label:"Zone"},
+          {key:"user.Status",label:"Status"}
         ]}
         data={query.data?.data ?? []}
         loading={query.isLoading}
         onApprove={(id) => approve.mutate(id)}
-        onDelete={handleDelete}
+        onDelete={(id) => handleDelete(id)}
       />
     </div>
   );

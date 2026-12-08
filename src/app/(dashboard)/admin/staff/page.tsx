@@ -3,18 +3,24 @@
 
 import { useState } from "react";
 
-
 import ManagementForm, {
-  FormField,
+  type FormField,
 } from "@/components/admin/AdminManagementForm";
 
 import ManagementTable from "@/components/admin/DataTable";
-import { useApproveStaff, useDeleteStaff, useStaff, useStaffApplication } from "@/hooks/staff.hook";
+
+import {
+  useApproveStaff,
+  useDeleteStaff,
+  useStaff,
+  useStaffApplication,
+} from "@/hooks/staff.hook";
 
 const fields: FormField[] = [
   {
     name: "name",
-    label: "Name",
+    label: "Full Name",
+    type: "text",
     required: true,
   },
   {
@@ -26,32 +32,37 @@ const fields: FormField[] = [
   {
     name: "phone",
     label: "Phone",
+    type: "text",
     required: true,
   },
   {
-    name: "department",
-    label: "Department",
-    required: true,
-  },
-  {
-    name: "designation",
-    label: "Designation",
+    name: "departmentId",
+    label: "Department ID",
+    type: "text",
     required: true,
   },
   {
     name: "address",
     label: "Address",
+    type: "textarea",
     required: true,
   },
   {
-    name: "role",
-    label: "Role",
+    name: "departmentRole",
+    label: "Department Role",
+    type: "select",
     required: true,
+    options: [
+      { label: "Supervisor", value: "SUPERVISOR" },
+      { label: "Staff", value: "STAFF" },
+      { label: "Manager", value: "MANAGER" },
+    ],
   },
   {
-    name: "File",
+    name: "resume",
     label: "Resume / Document",
     type: "file",
+    accept: ".pdf,.doc,.docx",
     required: true,
   },
 ];
@@ -64,18 +75,37 @@ export default function StaffPage() {
   const approve = useApproveStaff();
   const remove = useDeleteStaff();
 
-  const handleSubmit = (values: any) => {
-    application.mutate(values, {
+  const handleSubmit = (values: Record<string, any>) => {
+    application.mutate(
+      {
+        name: values.name,
+        email: values.email,
+        departmentId: values.departmentId,
+        departmentRole: values.departmentRole,
+        address: values.address,
+        resume: values.resume,
+      },
+      {
       onSuccess: () => {
-        
         setShowForm(false);
       },
-    });
+      },
+    );
   };
 
   const handleDelete = (id: string) => {
+    if (!id) return;
+
     if (confirm("Are you sure you want to delete this staff member?")) {
       remove.mutate(id);
+    }
+  };
+
+  const handleApprove = (id: string) => {
+    if (!id) return;
+
+    if (confirm("Are you sure you want to approve this staff member?")) {
+      approve.mutate(id);
     }
   };
 
@@ -97,7 +127,7 @@ export default function StaffPage() {
         <button
           type="button"
           onClick={() => setShowForm(true)}
-          className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+          className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700"
         >
           + New Staff Application
         </button>
@@ -123,17 +153,17 @@ export default function StaffPage() {
             label: "Department",
           },
           {
-            key: "departmentRole",
-            label: "Designation",
-          },
-          {
             key: "address",
             label: "Address",
+          },
+          {
+            key: "user.Status",
+            label: "Status",
           },
         ]}
         data={query.data?.data ?? []}
         loading={query.isLoading}
-        onApprove={(id) => approve.mutate(id)}
+        onApprove={handleApprove}
         onDelete={handleDelete}
       />
     </div>

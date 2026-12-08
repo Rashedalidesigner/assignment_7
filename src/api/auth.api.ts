@@ -171,7 +171,7 @@ export const createDepartment = (payload:{name:string, description:string, code:
 
 export const updateDepartment = (payload:{name:string, description:string, code:string, email:string, phone:string}, id:string)=>{
   return apiClient(`/department/${id}`, {
-    method: "PUT",
+    method: "PATCH",
     body: payload
   });
 }
@@ -236,12 +236,34 @@ export const getCategories = ()=>{
 }
          
 
-export const createComplaint = (payload:{title:string,citizenId:string, description:string, categoryId:string, locationId:string, departmentId:string})=>{
+export const createComplaint = (payload: {
+  title: string;
+  description: string;
+  zoneId: string;
+  priority: string;
+  latitude: number;
+  longitude: number;
+  file: File;
+}) => {
+  const formData = new FormData();
+
+  formData.append("title", payload.title);
+  formData.append("description", payload.description);
+  formData.append("zoneId", payload.zoneId);
+  formData.append("priority", payload.priority);
+  formData.append("latitude", String(payload.latitude));
+  formData.append("longitude", String(payload.longitude));
+
+  // Backend expects "image"
+  formData.append("image", payload.file, payload.file.name);
+
   return apiClient("/complaint", {
     method: "POST",
-    body: payload
+    body: formData,
   });
-}
+};
+
+
 
 export const updateComplaint = (payload:{title:string, description:string, status:string, priority:string}, id:string)=>{
   return apiClient(`/complaint/${id}`, {

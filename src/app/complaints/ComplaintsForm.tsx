@@ -1,64 +1,95 @@
 
 "use client";
 
-import { useState } from "react";
-import { useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
-  ArrowLeft,
   CheckCircle2,
-  FileText,
+  ImagePlus,
+  Loader2,
   MapPin,
+  Send,
   Upload,
   X,
 } from "lucide-react";
 
-const categories = [
-  { value: "WMD", label: "Waste Management" },
-  { value: "RID", label: "Roads & Infrastructure" },
-  { value: "EPD", label: "Environmental Protection" },
-  { value: "WATER", label: "Water & Drainage" },
-  { value: "LIGHT", label: "Street Lighting" },
-  { value: "SAFETY", label: "Public Safety" },
-];
+import { useLocations } from "@/hooks/location.hook";
+import { useCreateComplaint } from "@/hooks/complaint.hook";
 
-interface ComplaintFormData {
-  subject: string;
-  categoryId: string;
-  description: string;
-  address: string;
-  priority: string;
+type Priority = "LOW" | "NORMAL" | "HIGH" | "URGENT";
+
+interface Zone {
+  id: string;
+  name: string;
+  zoonnumber: number;
 }
 
-export default function ComplaintsForm() {
-  const searchParams = useSearchParams();
-
-  const service = searchParams.get("service") || "";
-
-  const [form, setForm] = useState<ComplaintFormData>({
-    subject: "",
-    categoryId: service,
-    description: "",
-    address: "",
-    priority: "MEDIUM",
-  });
+export default function ComplaintsForm({
+  onClose,
+}: {
+  onClose?: () => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [zoneId, setZoneId] = useState("");
+  const [priority, setPriority] = useState<Priority>("NORMAL");
 
   const [file, setFile] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [preview, setPreview] = useState("");
 
-  const updateField = (
-    name: keyof ComplaintFormData,
-    value: string
-  ) => {
-    setForm((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+
+  const [locationError, setLocationError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [formError, setFormError] = useState("");
+
+  const {
+    data: locationResponse,
+    isLoading: locationsLoading,
+    isError: locationsError,
+  } = useLocations();
+
+  const createMutation = useCreateComplaint();
+
+  // Adjust this according to your API response structure.
+  const zones: Zone[] = locationResponse?.data ?? [];
+
+  // Clean up image preview URL.
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  // Get current GPS location.
+  const getCurrentLocation = () => {
+    setLocationError("");
+
+    if (!navigator.geolocation) {
+      setLocationError("Geolocation is not supported by your browser.");
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLatitude(position.coords.latitude);
+        setLongitude(position.coords.longitude);
+      },
+      () => {
+        setLocationError(
+          "Unable to get your location. Please allow location permission."
+        );
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      }
+    );
   };
 
+  // Handle image selection.
   const handleFileChange = (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -66,273 +97,351 @@ export default function ComplaintsForm() {
 
     if (!selectedFile) return;
 
+    setFormError("");
+    setSuccessMessage("");
+
     const allowedTypes = [
       "image/jpeg",
       "image/png",
       "image/webp",
-      "application/pdf",
     ];
 
     if (!allowedTypes.includes(selectedFile.type)) {
-      setError("Only JPG, PNG, WEBP and PDF files are allowed.");
+      setFormError("Only JPG, PNG and WEBP images are allowed.");
+      event.target.value = "";
       return;
     }
 
     if (selectedFile.size > 5 * 1024 * 1024) {
-      setError("File size must be less than 5 MB.");
+      setFormError("Image size must be less than 5MB.");
+      event.target.value = "";
       return;
     }
 
-    setError("");
     setFile(selectedFile);
+    setPreview(URL.createObjectURL(selectedFile));
   };
 
-  const removeFile = () => {
+  const removeImage = () => {
     setFile(null);
+    setPreview("");
   };
 
+  // Submit complaint.
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
 
-    setError("");
-    setSuccess("");
+    setFormError("");
+    setSuccessMessage("");
 
-    if (
-      !form.subject.trim() ||
-      !form.categoryId ||
-      !form.description.trim() ||
-      !form.address.trim()
-    ) {
-      setError("Please complete all required fields.");
+    if (!title.trim() || !description.trim()) {
+      setFormError("Please fill in all required fields.");
       return;
     }
 
-    setLoading(true);
+    if (!zoneId) {
+      setFormError("Please select your zone.");
+      return;
+    }
+
+    if (!file) {
+      setFormError("Please upload a complaint image.");
+      return;
+    }
+
+    if (latitude === null || longitude === null) {
+      setFormError("Please capture your current location.");
+      return;
+    }
 
     try {
-      /*
-       * API INTEGRATION REQUIRED
-       *
-       * Connect your existing create complaint mutation here.
-       *
-       * Suggested payload:
-       * {
-       *   subject: form.subject,
-       *   categoryId: form.categoryId,
-       *   description: form.description,
-       *   address: form.address,
-       *   priority: form.priority
-       * }
-       *
-       * Upload `file` through your attachment API.
-       *
-       * Do not send the category code as categoryId if your
-       * backend expects a database UUID.
-       */
+      await createMutation.mutateAsync({
+        title: title.trim(),
+        description: description.trim(),
+        zoneId,
+        priority,
+        latitude,
+        longitude,
+        file,
+      });
 
-      console.log("Complaint data:", form);
-      console.log("Attachment:", file);
+      setSuccessMessage("Your complaint has been submitted successfully.");
 
-      setError(
-        "Complaint API is not connected yet. Connect your create complaint mutation to submit this form."
+      setTitle("");
+      setDescription("");
+      setZoneId("");
+      setPriority("NORMAL");
+      setFile(null);
+      setPreview("");
+      setLatitude(null);
+      setLongitude(null);
+
+    } catch (error: any) {
+      setFormError(
+        error?.data?.message ||
+        error?.message ||
+        "Failed to submit complaint. Please try again."
       );
-    } catch (err) {
-      console.error(err);
-      setError("Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
     }
   };
 
- 
+  return (
+    <div
+      id="complaint-form"
+      className="w-full max-w-3xl mx-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8"
+    >
+      {/* Header */}
+      <div className="mb-7 flex items-start justify-between gap-4">
+        <div>
+          <span className="text-sm font-semibold uppercase tracking-wider text-blue-600">
+            CityCare Services
+          </span>
 
-return (
-  <main className="bg-transparent px-0 py-0">
-    <div className="mx-auto max-w-2xl">
+          <h2 className="mt-2 text-2xl font-bold text-gray-900">
+            Submit a Complaint
+          </h2>
 
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
-
-        {/* Form Header */}
-        <div className="border-b border-zinc-100 bg-linear-to-r from-zinc-950 to-zinc-800 px-6 py-5 text-white">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
-              <FileText size={21} />
-            </div>
-
-            <div>
-              <h2 className="text-lg font-bold">
-                Submit a Complaint
-              </h2>
-              <p className="mt-0.5 text-xs text-zinc-300">
-                Help us improve your community
-              </p>
-            </div>
-          </div>
+          <p className="mt-2 text-sm text-gray-500">
+            Report a city issue and help us make your community better.
+          </p>
         </div>
 
-        <div className="p-5 sm:p-6">
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900"
+            aria-label="Close form"
+          >
+            <X size={20} />
+          </button>
+        )}
+      </div>
 
-          {/* Error */}
-          {error && (
-            <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-100 bg-red-50 p-3 text-xs text-red-600">
-              <AlertCircle size={16} />
-              {error}
-            </div>
+      {/* Success */}
+      {successMessage && (
+        <div className="mb-5 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+          <CheckCircle2 size={20} />
+          {successMessage}
+        </div>
+      )}
+
+      {/* Error */}
+      {formError && (
+        <div className="mb-5 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <AlertCircle size={20} />
+          {formError}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Complaint title */}
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-gray-700">
+            Complaint Title *
+          </label>
+
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Broken road near my home"
+            maxLength={150}
+            required
+            className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          />
+        </div>
+
+        {/* Description */}
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-gray-700">
+            Description *
+          </label>
+
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Describe the problem in detail..."
+            rows={5}
+            required
+            className="w-full resize-none rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          />
+        </div>
+
+        {/* Zone */}
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-gray-700">
+            Select Your Zone *
+          </label>
+
+          <select
+            value={zoneId}
+            onChange={(e) => setZoneId(e.target.value)}
+            disabled={locationsLoading || locationsError}
+            required
+            className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100"
+          >
+            <option value="">
+              {locationsLoading
+                ? "Loading zones..."
+                : locationsError
+                ? "Unable to load zones"
+                : "Select your zone"}
+            </option>
+
+            {zones.map((zone) => (
+              <option key={zone.id} value={zone.id}>
+                {zone.name} (Zone {zone.zoonnumber})
+              </option>
+            ))}
+          </select>
+
+          {locationsError && (
+            <p className="mt-2 text-sm text-red-600">
+              Failed to load zones. Please refresh the page.
+            </p>
           )}
+        </div>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Priority */}
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-gray-700">
+            Complaint Priority
+          </label>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+          <select
+            value={priority}
+            onChange={(e) =>
+              setPriority(e.target.value as Priority)
+            }
+            className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          >
+            <option value="LOW">Low</option>
+            <option value="NORMAL">Normal</option>
+            <option value="HIGH">High</option>
+            <option value="URGENT">Urgent</option>
+          </select>
+        </div>
 
-              {/* Subject */}
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-700">
-                  Complaint Title *
-                </label>
-                <input
-                  required
-                  value={form.subject}
-                  onChange={(e) => updateField("subject", e.target.value)}
-                  placeholder="Enter complaint title"
-                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50/50 px-3 py-2.5 text-sm outline-none transition placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:ring-2 focus:ring-zinc-900/5"
-                />
-              </div>
+        {/* Location */}
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-gray-700">
+            Complaint Location *
+          </label>
 
-              {/* Category */}
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-700">
-                  Service Category *
-                </label>
-                <select
-                  required
-                  value={form.categoryId}
-                  onChange={(e) => updateField("categoryId", e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50/50 px-3 py-2.5 text-sm outline-none transition focus:border-zinc-900 focus:bg-white"
-                >
-                  <option value="">Choose category</option>
-                  {categories.map((category) => (
-                    <option key={category.value} value={category.value}>
-                      {category.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Location */}
-              <div>
-                <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-zinc-700">
-                  <MapPin size={13} />
-                  Location *
-                </label>
-                <input
-                  required
-                  value={form.address}
-                  onChange={(e) => updateField("address", e.target.value)}
-                  placeholder="Area, street or ward"
-                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50/50 px-3 py-2.5 text-sm outline-none transition focus:border-zinc-900 focus:bg-white"
-                />
-              </div>
-
-              {/* Priority */}
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-700">
-                  Priority Level
-                </label>
-                <select
-                  value={form.priority}
-                  onChange={(e) => updateField("priority", e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50/50 px-3 py-2.5 text-sm outline-none transition focus:border-zinc-900 focus:bg-white"
-                >
-                  <option value="LOW">Low</option>
-                  <option value="MEDIUM">Medium</option>
-                  <option value="HIGH">High</option>
-                  <option value="URGENT">Urgent</option>
-                </select>
-              </div>
-
-            </div>
-
-            {/* Description */}
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-700">
-                Description *
-              </label>
-              <textarea
-                required
-                rows={3}
-                value={form.description}
-                onChange={(e) => updateField("description", e.target.value)}
-                placeholder="Briefly explain the problem..."
-                className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50/50 px-3 py-2.5 text-sm outline-none transition placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white"
-              />
-            </div>
-
-            {/* Attachment */}
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-700">
-                Attachment <span className="font-normal text-zinc-400">(Optional)</span>
-              </label>
-
-              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-zinc-300 bg-zinc-50/50 px-4 py-3 transition hover:border-zinc-500 hover:bg-zinc-50">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white shadow-sm">
-                  <Upload size={17} className="text-zinc-600" />
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="rounded-lg bg-blue-100 p-2 text-blue-600">
+                  <MapPin size={20} />
                 </div>
 
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-zinc-700">
-                    {file ? file.name : "Upload image or document"}
+                <div>
+                  <p className="text-sm font-semibold text-gray-800">
+                    GPS Location
                   </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-400">
-                    JPG, PNG or PDF · Maximum 5 MB
+
+                  <p className="text-xs text-gray-500">
+                    {latitude !== null && longitude !== null
+                      ? `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`
+                      : "Your location has not been captured"}
                   </p>
                 </div>
-
-                <span className="text-xs font-semibold text-zinc-700">
-                  Browse
-                </span>
-
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-              </label>
-            </div>
-
-            {/* Footer */}
-            <div className="flex items-center justify-between gap-3 border-t border-zinc-100 pt-4">
-              <Link
-                href="/services"
-                className="text-xs font-semibold text-zinc-500 transition hover:text-zinc-950"
-              >
-                Cancel
-              </Link>
+              </div>
 
               <button
-                type="submit"
-                disabled={loading}
-                className="inline-flex items-center gap-2 rounded-lg bg-zinc-950 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-zinc-800 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+                type="button"
+                onClick={getCurrentLocation}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
               >
-                {loading ? "Submitting..." : "Submit Complaint"}
-                <ArrowLeft className="rotate-180" size={15} />
+                {latitude !== null ? "Update Location" : "Get Location"}
               </button>
             </div>
 
-          </form>
+            {locationError && (
+              <p className="mt-3 text-sm text-red-600">
+                {locationError}
+              </p>
+            )}
+          </div>
         </div>
-      </div>
 
-      <p className="mt-4 text-center text-xs text-zinc-400">
-        Your complaint will be reviewed by the responsible city department.
-      </p>
+        {/* Image upload */}
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-gray-700">
+            Complaint Image *
+          </label>
 
+          {!preview ? (
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 px-5 py-9 text-center transition hover:border-blue-400 hover:bg-blue-50">
+              <div className="mb-3 rounded-full bg-blue-100 p-3 text-blue-600">
+                <ImagePlus size={24} />
+              </div>
+
+              <span className="text-sm font-semibold text-gray-800">
+                Upload complaint image
+              </span>
+
+              <span className="mt-1 text-xs text-gray-500">
+                JPG, PNG or WEBP · Maximum 5MB
+              </span>
+
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+            </label>
+          ) : (
+            <div className="relative overflow-hidden rounded-xl border border-gray-200">
+              <img
+                src={preview}
+                alt="Complaint preview"
+                className="h-64 w-full object-cover"
+              />
+
+              <button
+                type="button"
+                onClick={removeImage}
+                className="absolute right-3 top-3 rounded-full bg-white p-2 text-red-600 shadow transition hover:bg-red-50"
+                aria-label="Remove image"
+              >
+                <X size={18} />
+              </button>
+
+              <div className="bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                {file?.name}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Submit */}
+        <button
+          type="submit"
+          disabled={createMutation.isPending || locationsLoading}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {createMutation.isPending ? (
+            <>
+              <Loader2 size={18} className="animate-spin" />
+              Submitting Complaint...
+            </>
+          ) : (
+            <>
+              <Send size={18} />
+              Submit Complaint
+            </>
+          )}
+        </button>
+
+        <p className="text-center text-xs text-gray-500">
+          By submitting, you confirm that the information provided is accurate.
+        </p>
+      </form>
     </div>
-  </main>
-);
-
-
+  );
 }
