@@ -1,4 +1,3 @@
-import { Payload } from './../../../assignment_6/prisma/schema/generated/prisma/internal/prismaNamespace';
 import apiClient from "@/lib/apiClient";
 
 export const userLogin = (payload: { email: string; password: string }) => {
