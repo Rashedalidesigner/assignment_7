@@ -17,11 +17,13 @@ import Table, {
   type Column,
 } from "@/components/ui/table";
 
-interface MutationCallbacks {
+export interface MutationCallbacks {
   onSuccess: () => void;
 }
 
-interface ManagementPageProps {
+export interface ManagementPageProps<
+  T extends Record<string, any>
+> {
   title: string;
   columns: Column[];
   fields: FormField[];
@@ -30,22 +32,24 @@ interface ManagementPageProps {
   isPending?: boolean;
 
   onCreate: (
-    values: Record<string, any>,
+    values: T,
     callbacks: MutationCallbacks
   ) => void;
 
   onUpdate: (
     id: string,
-    values: Record<string, any>,
+    values: T,
     callbacks: MutationCallbacks
   ) => void;
 
   onDelete: (id: string) => void;
 }
 
-const EMPTY_VALUES: Record<string, unknown> = {};
+const EMPTY_VALUES: Record<string, any> = {};
 
-export default function ManagementPage({
+export default function ManagementPage<
+  T extends Record<string, any>
+>({
   title,
   columns,
   fields,
@@ -55,17 +59,19 @@ export default function ManagementPage({
   onCreate,
   onUpdate,
   onDelete,
-}: ManagementPageProps) {
+}: ManagementPageProps<T>) {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selected, setSelected] = useState<any | null>(null);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
+  // Get row ID
   const getItemId = (item: any): string => {
     return String(item?.id ?? item?._id ?? "");
   };
 
+  // Search and filter
   const filteredData = useMemo(() => {
     const searchValue = search.trim().toLowerCase();
 
@@ -90,6 +96,7 @@ export default function ManagementPage({
     });
   }, [data, search]);
 
+  // Pagination
   const totalPages = Math.max(
     1,
     Math.ceil(filteredData.length / pageSize)
@@ -106,11 +113,13 @@ export default function ManagementPage({
     );
   }, [filteredData, currentPage, pageSize]);
 
+  // Open create form
   const openCreateForm = () => {
     setSelected(null);
     setIsFormOpen(true);
   };
 
+  // Open edit form
   const openEditForm = (id: string) => {
     const item = data.find(
       (row) => getItemId(row) === String(id)
@@ -122,6 +131,7 @@ export default function ManagementPage({
     setIsFormOpen(true);
   };
 
+  // Close form
   const closeForm = () => {
     if (isPending) return;
 
@@ -129,27 +139,34 @@ export default function ManagementPage({
     setSelected(null);
   };
 
+  // After successful mutation
   const handleSuccess = () => {
     setIsFormOpen(false);
     setSelected(null);
   };
 
-  const handleSubmit = (values: Record<string, any>) => {
+  // Submit form
+  const handleSubmit = (
+    values: Record<string, any>
+  ) => {
+    const payload = values as T;
+
     if (selected) {
       const id = getItemId(selected);
 
       if (!id) return;
 
-      onUpdate(id, values, {
+      onUpdate(id, payload, {
         onSuccess: handleSuccess,
       });
     } else {
-      onCreate(values, {
+      onCreate(payload, {
         onSuccess: handleSuccess,
       });
     }
   };
 
+  // Delete item
   const handleDelete = (id: string) => {
     const confirmed = window.confirm(
       `Are you sure you want to delete this ${title.toLowerCase()}?`
@@ -160,7 +177,7 @@ export default function ManagementPage({
     }
   };
 
-  // Stable initial values reference
+  // Stable initial values
   const formInitialValues = useMemo(
     () => selected ?? EMPTY_VALUES,
     [selected]
@@ -168,6 +185,7 @@ export default function ManagementPage({
 
   return (
     <div className="space-y-6">
+
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -176,7 +194,8 @@ export default function ManagementPage({
           </h1>
 
           <p className="mt-1 text-sm text-gray-500">
-            Manage, search, create and update {title.toLowerCase()}.
+            Manage, search, create and update{" "}
+            {title.toLowerCase()}.
           </p>
         </div>
 
@@ -190,8 +209,9 @@ export default function ManagementPage({
         </button>
       </div>
 
-      {/* Search */}
+      {/* Search and page size */}
       <div className="flex flex-col justify-between gap-3 rounded-xl border bg-white p-4 sm:flex-row sm:items-center">
+
         <div className="relative w-full sm:max-w-sm">
           <Search
             size={18}
@@ -206,7 +226,7 @@ export default function ManagementPage({
               setPage(1);
             }}
             placeholder={`Search ${title.toLowerCase()}...`}
-            className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-black"
+            className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-black"
           />
 
           {search && (
@@ -247,7 +267,10 @@ export default function ManagementPage({
       <div className="overflow-hidden rounded-xl border bg-white">
         {loading ? (
           <div className="flex min-h-60 items-center justify-center gap-2 text-gray-500">
-            <Loader2 size={20} className="animate-spin" />
+            <Loader2
+              size={20}
+              className="animate-spin"
+            />
             Loading {title.toLowerCase()}...
           </div>
         ) : (
@@ -271,6 +294,7 @@ export default function ManagementPage({
       {/* Pagination */}
       {!loading && filteredData.length > 0 && (
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+
           <p className="text-sm text-gray-500">
             Showing{" "}
             <span className="font-medium text-gray-900">
@@ -294,7 +318,9 @@ export default function ManagementPage({
             <button
               type="button"
               disabled={currentPage <= 1}
-              onClick={() => setPage((previous) => previous - 1)}
+              onClick={() =>
+                setPage((previous) => previous - 1)
+              }
               className="rounded-lg border px-4 py-2 text-sm hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Previous
@@ -307,7 +333,9 @@ export default function ManagementPage({
             <button
               type="button"
               disabled={currentPage >= totalPages}
-              onClick={() => setPage((previous) => previous + 1)}
+              onClick={() =>
+                setPage((previous) => previous + 1)
+              }
               className="rounded-lg border px-4 py-2 text-sm hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next
@@ -316,7 +344,7 @@ export default function ManagementPage({
         </div>
       )}
 
-      {/* Form */}
+      {/* Management Form */}
       {isFormOpen && (
         <ManagementForm
           title={

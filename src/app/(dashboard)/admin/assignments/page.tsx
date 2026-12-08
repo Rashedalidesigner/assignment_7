@@ -71,7 +71,14 @@ export default function AssignmentsPage() {
       }
       isPending={create.isPending || update.isPending}
       onCreate={(values, callbacks) =>
-        create.mutate(values, { onSuccess: callbacks.onSuccess })
+        create.mutate(
+          {
+            technicianId: values.technicianId,
+            compaintId: values.compaintId,
+            workStatus: values.workStatus,
+          },
+          { onSuccess: callbacks.onSuccess }
+        )
       }
       onUpdate={(id, values, callbacks) => {
         const { technicianId, workStatus } = values;

@@ -56,13 +56,16 @@ export default function DepartmentsPage() {
       loading={query.isLoading}
       isPending={create.isPending || update.isPending}
       onCreate={(values, callbacks) =>
-        create.mutate(values, {
+        create.mutate(values as Parameters<typeof create.mutate>[0], {
           onSuccess: callbacks.onSuccess,
         })
       }
       onUpdate={(id, values, callbacks) =>
         update.mutate(
-          { id, payload: values },
+          {
+            id,
+            payload: values as Parameters<typeof update.mutate>[0]["payload"],
+          },
           { onSuccess: callbacks.onSuccess }
         )
       }

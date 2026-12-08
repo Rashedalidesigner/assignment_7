@@ -84,7 +84,7 @@ export default function ComplaintsPage() {
           key: "description",
           label: "Description",
           render: (item) => (
-            <p className="max-w-[220px] truncate text-gray-600">
+            <p className="max-w-55 truncate text-gray-600">
               {item.description || "N/A"}
             </p>
           ),
@@ -156,7 +156,7 @@ export default function ComplaintsPage() {
       }
       isPending={create.isPending || update.isPending}
       onCreate={(values, callbacks) =>
-        create.mutate(values, {
+        create.mutate(values as Parameters<typeof create.mutate>[0], {
           onSuccess: callbacks.onSuccess,
         })
       }

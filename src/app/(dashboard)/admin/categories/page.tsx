@@ -49,11 +49,14 @@ export default function CategoriesPage() {
       loading={query.isLoading || departmentQuery.isLoading}
       isPending={create.isPending || update.isPending}
       onCreate={(values, callbacks) =>
-        create.mutate(values, { onSuccess: callbacks.onSuccess })
+        create.mutate(
+          values as { name: string; description: string; departmentId: string },
+          { onSuccess: callbacks.onSuccess }
+        )
       }
       onUpdate={(id, values, callbacks) =>
         update.mutate(
-          { id, payload: values },
+          { id, payload: values as { name: string; description: string } },
           { onSuccess: callbacks.onSuccess }
         )
       }
