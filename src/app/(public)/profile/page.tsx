@@ -45,16 +45,26 @@ interface Citizen {
   _id?: string;
   name?: string;
   email?: string;
-  phone?: string;
+  phone?: string | null;
+
+  // Profile image fields returned by backend
+  imageurl?: string;
+  imageId?: string;
   profileImage?: string;
   profilePhoto?: string;
   image?: string;
+
   address?: string;
   role?: string;
+
+  // Email verification fields
+  isemailVerified?: boolean;
   isEmailVerified?: boolean;
-  isPhoneVerified?: boolean;
   emailVerified?: boolean;
+
+  isPhoneVerified?: boolean;
   phoneVerified?: boolean;
+
   createdAt?: string;
   [key: string]: any;
 }
@@ -168,6 +178,7 @@ export default function CitizenProfilePage() {
   const uploadImage = useUploadProfileImage();
 
   const citizen = getCitizen(userResponse);
+
   const complaints = useMemo(
     () => getComplaintList(complaintsResponse),
     [complaintsResponse]
@@ -191,7 +202,12 @@ export default function CitizenProfilePage() {
       name: citizen.name || "",
       phone: citizen.phone || "",
     });
-  }, [citizen?.id, citizen?._id, citizen?.name, citizen?.phone]);
+  }, [
+    citizen?.id,
+    citizen?._id,
+    citizen?.name,
+    citizen?.phone,
+  ]);
 
   // ========================================
   // FILTER CITIZEN COMPLAINTS
@@ -211,7 +227,6 @@ export default function CitizenProfilePage() {
         complaint.user?.id ??
         complaint.user?._id;
 
-      // Do not display records that cannot be linked to this citizen.
       return ownerId && String(ownerId) === citizenId;
     });
   }, [complaints, citizen]);
@@ -293,7 +308,6 @@ export default function CitizenProfilePage() {
     }
 
     try {
-      // Your actual API accepts only name and phone.
       await updateProfile.mutateAsync({
         name: formData.name.trim(),
         phone: formData.phone.trim(),
@@ -301,18 +315,18 @@ export default function CitizenProfilePage() {
 
       await refetchUser();
 
+      setIsEditing(false);
+
       toast.add({
         title: "Profile Updated",
-        description: "Your profile has been updated successfully.",
+        description: "Your profile information was updated successfully.",
         type: "success",
       });
-
-      setIsEditing(false);
     } catch (error: any) {
       toast.add({
-        title: "Profile Update Failed",
+        title: "Update Failed",
         description:
-          error?.message || "Failed to update your profile. Please try again.",
+          error?.message || "Failed to update your profile.",
         type: "error",
       });
     }
@@ -344,42 +358,41 @@ export default function CitizenProfilePage() {
 
     if (!file.type.startsWith("image/")) {
       toast.add({
-        title: "Invalid Image",
+        title: "Invalid File",
         description: "Please select a valid image file.",
         type: "error",
       });
+
       event.target.value = "";
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
       toast.add({
-        title: "Image Too Large",
-        description: "Please select an image smaller than 5MB.",
+        title: "File Too Large",
+        description: "Image size must be less than 5MB.",
         type: "error",
       });
+
       event.target.value = "";
       return;
     }
 
     try {
-      // Your API accepts File directly.
-      // It creates FormData and appends "profileImage".
       await uploadImage.mutateAsync(file);
 
       await refetchUser();
 
       toast.add({
-        title: "Image Uploaded",
-        description: "Your profile image has been uploaded successfully.",
+        title: "Profile Image Updated",
+        description: "Your profile image was uploaded successfully.",
         type: "success",
       });
-
     } catch (error: any) {
       toast.add({
-        title: "Image Upload Failed",
+        title: "Upload Failed",
         description:
-          error?.message || "Profile image upload failed. Please try again.",
+          error?.message || "Profile image upload failed.",
         type: "error",
       });
     } finally {
@@ -396,6 +409,7 @@ export default function CitizenProfilePage() {
       <div className="flex min-h-[70vh] items-center justify-center bg-[#F8F9FB]">
         <div className="text-center">
           <Loader2 className="mx-auto h-9 w-9 animate-spin text-gray-800" />
+
           <p className="mt-4 text-sm text-gray-500">
             Loading your profile...
           </p>
@@ -440,19 +454,16 @@ export default function CitizenProfilePage() {
   // PROFILE VALUES
   // ========================================
 
+  // Backend returns imageurl, not profileImage.
   const profileImage =
+    citizen.imageurl ||
     citizen.profileImage ||
     citizen.profilePhoto ||
-    citizen.image;
+    citizen.image ||
+    "";
 
   const citizenName = citizen.name || "Citizen";
-console.log("Current citizen:", citizen);
 
-console.log("Profile image fields:", {
-  profileImage: citizen?.profileImage,
-  profilePhoto: citizen?.profilePhoto,
-  image: citizen?.image,
-});
   const initials = citizenName
     .split(" ")
     .filter(Boolean)
@@ -461,11 +472,17 @@ console.log("Profile image fields:", {
     .slice(0, 2)
     .toUpperCase();
 
+  // Backend response uses isemailVerified.
   const emailVerified =
-    citizen.isEmailVerified || citizen.emailVerified;
+    citizen.isemailVerified ??
+    citizen.isEmailVerified ??
+    citizen.emailVerified ??
+    false;
 
   const phoneVerified =
-    citizen.isPhoneVerified || citizen.phoneVerified;
+    citizen.isPhoneVerified ??
+    citizen.phoneVerified ??
+    false;
 
   const stats = [
     {
@@ -543,6 +560,9 @@ console.log("Profile image fields:", {
                       src={profileImage}
                       alt={citizenName}
                       className="h-full w-full rounded-xl object-cover"
+                      onError={(event) => {
+                        event.currentTarget.style.display = "none";
+                      }}
                     />
                   ) : (
                     initials
@@ -575,13 +595,17 @@ console.log("Profile image fields:", {
                   </p>
 
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                      emailVerified
-                        ? "bg-green-50 text-green-700"
-                        : "bg-orange-50 text-orange-700"
-                    }`}>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        emailVerified
+                          ? "bg-green-50 text-green-700"
+                          : "bg-orange-50 text-orange-700"
+                      }`}
+                    >
                       <ShieldCheck size={13} />
-                      {emailVerified ? "Email Verified" : "Email Not Verified"}
+                      {emailVerified
+                        ? "Email Verified"
+                        : "Email Not Verified"}
                     </span>
 
                     <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
@@ -615,7 +639,9 @@ console.log("Profile image fields:", {
                 className="rounded-2xl border border-gray-200 bg-white p-5 transition hover:-translate-y-1 hover:shadow-md"
               >
                 <div className="flex items-center justify-between">
-                  <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${stat.color}`}>
+                  <div
+                    className={`flex h-11 w-11 items-center justify-center rounded-xl ${stat.color}`}
+                  >
                     <Icon size={21} />
                   </div>
 
@@ -669,13 +695,18 @@ console.log("Profile image fields:", {
                   </label>
 
                   <div className="relative">
-                    <User size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <User
+                      size={17}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                    />
 
                     <input
                       type="text"
                       disabled={!isEditing}
                       value={formData.name}
-                      onChange={(e) => handleChange("name", e.target.value)}
+                      onChange={(e) =>
+                        handleChange("name", e.target.value)
+                      }
                       className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-3 text-sm text-gray-800 outline-none focus:border-black focus:bg-white disabled:opacity-80"
                     />
                   </div>
@@ -689,7 +720,10 @@ console.log("Profile image fields:", {
                   </label>
 
                   <div className="relative">
-                    <Mail size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <Mail
+                      size={17}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                    />
 
                     <input
                       type="email"
@@ -708,13 +742,18 @@ console.log("Profile image fields:", {
                   </label>
 
                   <div className="relative">
-                    <Phone size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <Phone
+                      size={17}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                    />
 
                     <input
                       type="tel"
                       disabled={!isEditing}
                       value={formData.phone}
-                      onChange={(e) => handleChange("phone", e.target.value)}
+                      onChange={(e) =>
+                        handleChange("phone", e.target.value)
+                      }
                       className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-3 text-sm text-gray-800 outline-none focus:border-black focus:bg-white disabled:opacity-80"
                     />
                   </div>
@@ -728,7 +767,10 @@ console.log("Profile image fields:", {
                   </label>
 
                   <div className="relative">
-                    <MapPin size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <MapPin
+                      size={17}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                    />
 
                     <input
                       type="text"
@@ -762,7 +804,9 @@ console.log("Profile image fields:", {
                       <Save size={16} />
                     )}
 
-                    {updateProfile.isPending ? "Saving..." : "Save Changes"}
+                    {updateProfile.isPending
+                      ? "Saving..."
+                      : "Save Changes"}
                   </button>
                 </div>
               )}
@@ -849,8 +893,15 @@ console.log("Profile image fields:", {
                         </div>
                       </div>
 
-                      <span className={`w-fit rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(complaint.status)}`}>
-                        {(complaint.status || "PENDING").replaceAll("_", " ")}
+                      <span
+                        className={`w-fit rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(
+                          complaint.status
+                        )}`}
+                      >
+                        {(complaint.status || "PENDING").replaceAll(
+                          "_",
+                          " "
+                        )}
                       </span>
                     </div>
                   ))}
@@ -897,7 +948,13 @@ console.log("Profile image fields:", {
                       Email Status
                     </p>
 
-                    <p className={`mt-1 text-sm font-semibold ${emailVerified ? "text-green-700" : "text-orange-600"}`}>
+                    <p
+                      className={`mt-1 text-sm font-semibold ${
+                        emailVerified
+                          ? "text-green-700"
+                          : "text-orange-600"
+                      }`}
+                    >
                       {emailVerified ? "Verified" : "Not Verified"}
                     </p>
                   </div>
@@ -913,7 +970,13 @@ console.log("Profile image fields:", {
                       Phone Status
                     </p>
 
-                    <p className={`mt-1 text-sm font-semibold ${phoneVerified ? "text-green-700" : "text-orange-600"}`}>
+                    <p
+                      className={`mt-1 text-sm font-semibold ${
+                        phoneVerified
+                          ? "text-green-700"
+                          : "text-orange-600"
+                      }`}
+                    >
                       {phoneVerified ? "Verified" : "Not Verified"}
                     </p>
                   </div>
