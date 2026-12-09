@@ -1,6 +1,8 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { ChangeEvent } from "react";
 import Link from "next/link";
 import {
   User,
@@ -22,15 +24,17 @@ import {
   ChevronRight,
   ArrowUpRight,
   MessageSquare,
-  BriefcaseBusiness,
   Loader2,
   RefreshCw,
 } from "lucide-react";
-import { Toast, toast } from "@/components/ui/toast";
 
-import { useGetMe, useUpdateUserProfile, useUploadProfileImage } from "@/hooks";
+import { toast } from "@/components/ui/toast";
+import {
+  useGetMe,
+  useUpdateUserProfile,
+  useUploadProfileImage,
+} from "@/hooks";
 import { useComplaints } from "@/hooks/complaint.hook";
-
 
 // ========================================
 // TYPES
@@ -46,8 +50,6 @@ interface Citizen {
   profilePhoto?: string;
   image?: string;
   address?: string;
-  city?: string;
-  postalCode?: string;
   role?: string;
   isEmailVerified?: boolean;
   isPhoneVerified?: boolean;
@@ -62,48 +64,60 @@ interface Complaint {
   _id?: string;
   title?: string;
   description?: string;
-  category?: any;
   status?: string;
+  priority?: string;
   createdAt?: string;
+  citizenId?: string;
+  citizen?: {
+    id?: string;
+    _id?: string;
+  };
+  userId?: string;
+  user?: {
+    id?: string;
+    _id?: string;
+  };
+  category?: {
+    name?: string;
+  } | string;
   [key: string]: any;
 }
 
 // ========================================
-// HELPERS
+// RESPONSE HELPERS
 // ========================================
 
 const getCitizen = (response: any): Citizen | null => {
-  return (
+  const result =
     response?.data?.user ??
+    response?.data?.data?.user ??
     response?.data?.data ??
     response?.data ??
     response?.user ??
-    response ??
-    null
-  );
+    response;
+
+  return result && typeof result === "object" ? result : null;
 };
 
 const getComplaintList = (response: any): Complaint[] => {
   const result =
-    response?.data?.data ??
+    response?.data?.data?.complaints ??
     response?.data?.complaints ??
-    response?.data?.results ??
+    response?.data?.data ??
     response?.data ??
     response?.complaints ??
-    response?.results ??
     response;
 
   return Array.isArray(result) ? result : [];
 };
 
 const getStatusStyle = (status?: string) => {
-  switch (status?.toUpperCase()) {
+  switch (status?.toUpperCase().replaceAll(" ", "_")) {
     case "RESOLVED":
     case "COMPLETED":
       return "bg-green-50 text-green-700";
 
     case "IN_PROGRESS":
-    case "IN PROGRESS":
     case "ASSIGNED":
       return "bg-blue-50 text-blue-700";
 
@@ -123,7 +137,7 @@ const formatDate = (date?: string) => {
 
   if (Number.isNaN(parsed.getTime())) return "N/A";
 
-  return parsed.toLocaleDateString("en-US", {
+  return parsed.toLocaleDateString("en-BD", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -154,10 +168,9 @@ export default function CitizenProfilePage() {
   const uploadImage = useUploadProfileImage();
 
   const citizen = getCitizen(userResponse);
-
   const complaints = useMemo(
     () => getComplaintList(complaintsResponse),
-    [complaintsResponse],
+    [complaintsResponse]
   );
 
   const [isEditing, setIsEditing] = useState(false);
@@ -165,46 +178,32 @@ export default function CitizenProfilePage() {
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
-    address: "",
-    city: "",
-    postalCode: "",
   });
 
   // ========================================
-  // SYNC FORM DATA
+  // SYNC PROFILE DATA
   // ========================================
 
   useEffect(() => {
-    if (citizen) {
-      setFormData({
-        name: citizen.name || "",
-        phone: citizen.phone || "",
-        address: citizen.address || "",
-        city: citizen.city || "",
-        postalCode: citizen.postalCode || "",
-      });
-    }
-  }, [
-    citizen?.id,
-    citizen?._id,
-    citizen?.name,
-    citizen?.phone,
-    citizen?.address,
-    citizen?.city,
-    citizen?.postalCode,
-  ]);
+    if (!citizen) return;
+
+    setFormData({
+      name: citizen.name || "",
+      phone: citizen.phone || "",
+    });
+  }, [citizen?.id, citizen?._id, citizen?.name, citizen?.phone]);
 
   // ========================================
-  // COMPLAINT STATISTICS
+  // FILTER CITIZEN COMPLAINTS
   // ========================================
 
-  const statistics = useMemo(() => {
-    const citizenId = String(citizen?.id ?? citizen?._id ?? "");
+  const citizenComplaints = useMemo(() => {
+    if (!citizen) return [];
 
-    // If the backend returns all complaints, filter by citizen.
-    // Adjust these relation fields to match your actual schema.
-    const citizenComplaints = complaints.filter((complaint) => {
-      const owner =
+    const citizenId = String(citizen.id ?? citizen._id ?? "");
+
+    return complaints.filter((complaint) => {
+      const ownerId =
         complaint.citizenId ??
         complaint.citizen?.id ??
         complaint.citizen?._id ??
@@ -212,44 +211,58 @@ export default function CitizenProfilePage() {
         complaint.user?.id ??
         complaint.user?._id;
 
-      // If no owner field is returned, assume the backend
-      // already returns only the current citizen's complaints.
-      if (!owner) return true;
-
-      return String(owner) === citizenId;
+      // Do not display records that cannot be linked to this citizen.
+      return ownerId && String(ownerId) === citizenId;
     });
+  }, [complaints, citizen]);
 
+  // ========================================
+  // STATISTICS
+  // ========================================
+
+  const statistics = useMemo(() => {
     const statuses = citizenComplaints.map((item) =>
-      item.status?.toUpperCase().replaceAll(" ", "_"),
+      item.status?.toUpperCase().replaceAll(" ", "_")
     );
 
     return {
       total: citizenComplaints.length,
 
       resolved: statuses.filter(
-        (status) => status === "RESOLVED" || status === "COMPLETED",
+        (status) =>
+          status === "RESOLVED" || status === "COMPLETED"
       ).length,
 
       inProgress: statuses.filter(
-        (status) => status === "IN_PROGRESS" || status === "ASSIGNED",
+        (status) =>
+          status === "IN_PROGRESS" || status === "ASSIGNED"
       ).length,
 
       pending: statuses.filter(
         (status) =>
           status === "PENDING" ||
           status === "REQUESTED" ||
-          status === "SUBMITTED",
+          status === "SUBMITTED"
       ).length,
 
-      recent: citizenComplaints.slice(0, 5),
+      recent: [...citizenComplaints]
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt || 0).getTime() -
+            new Date(a.createdAt || 0).getTime()
+        )
+        .slice(0, 5),
     };
-  }, [complaints, citizen?.id, citizen?._id]);
+  }, [citizenComplaints]);
 
   // ========================================
-  // HANDLE INPUT
+  // INPUT HANDLER
   // ========================================
 
-  const handleChange = (field: keyof typeof formData, value: string) => {
+  const handleChange = (
+    field: keyof typeof formData,
+    value: string
+  ) => {
     setFormData((previous) => ({
       ...previous,
       [field]: value,
@@ -263,65 +276,67 @@ export default function CitizenProfilePage() {
   const handleSaveProfile = async () => {
     if (!formData.name.trim()) {
       toast.add({
-        title:"name is required",
-        description:"plase enter the name",
-        type:"error"
+        title: "Validation Error",
+        description: "Name is required.",
+        type: "error",
+      });
+      return;
+    }
+
+    if (!formData.phone.trim()) {
+      toast.add({
+        title: "Validation Error",
+        description: "Phone number is required.",
+        type: "error",
       });
       return;
     }
 
     try {
+      // Your actual API accepts only name and phone.
       await updateProfile.mutateAsync({
-        name: formData.name,
-        phone: formData.phone,
+        name: formData.name.trim(),
+        phone: formData.phone.trim(),
       });
 
       await refetchUser();
 
-      setIsEditing(false);
-
       toast.add({
-        title: "profile update successfull",
-        description: "profile updated successfull",
+        title: "Profile Updated",
+        description: "Your profile has been updated successfully.",
         type: "success",
       });
+
+      setIsEditing(false);
     } catch (error: any) {
       toast.add({
-        title: "failed update profile",
+        title: "Profile Update Failed",
         description:
-          error?.response?.data?.message ||
-          error?.data?.message ||
-          error?.message ||
-          "Failed to update profile",
+          error?.message || "Failed to update your profile. Please try again.",
         type: "error",
       });
     }
   };
 
   // ========================================
-  // CANCEL EDITING
+  // CANCEL EDIT
   // ========================================
 
   const handleCancel = () => {
-    if (citizen) {
-      setFormData({
-        name: citizen.name || "",
-        phone: citizen.phone || "",
-        address: citizen.address || "",
-        city: citizen.city || "",
-        postalCode: citizen.postalCode || "",
-      });
-    }
+    setFormData({
+      name: citizen?.name || "",
+      phone: citizen?.phone || "",
+    });
 
     setIsEditing(false);
   };
 
   // ========================================
-  // PROFILE IMAGE UPLOAD
+  // UPLOAD PROFILE IMAGE
   // ========================================
 
   const handleImageUpload = async (
-    event: React.ChangeEvent<HTMLInputElement>,
+    event: ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.target.files?.[0];
 
@@ -329,8 +344,8 @@ export default function CitizenProfilePage() {
 
     if (!file.type.startsWith("image/")) {
       toast.add({
-        title: "image select",
-        description: "plase select a image",
+        title: "Invalid Image",
+        description: "Please select a valid image file.",
         type: "error",
       });
       event.target.value = "";
@@ -339,8 +354,8 @@ export default function CitizenProfilePage() {
 
     if (file.size > 5 * 1024 * 1024) {
       toast.add({
-        title: "big image file",
-        description: "Image file is too big",
+        title: "Image Too Large",
+        description: "Please select an image smaller than 5MB.",
         type: "error",
       });
       event.target.value = "";
@@ -348,18 +363,23 @@ export default function CitizenProfilePage() {
     }
 
     try {
-      let response = await uploadImage.mutateAsync(file);
+      // Your API accepts File directly.
+      // It creates FormData and appends "profileImage".
+      await uploadImage.mutateAsync(file);
 
       await refetchUser();
+
       toast.add({
-        title: "Profile Updated",
-        description: response.message || "Your Profile Update Successfull",
+        title: "Image Uploaded",
+        description: "Your profile image has been uploaded successfully.",
         type: "success",
       });
+
     } catch (error: any) {
       toast.add({
-        title: "Profile Updated",
-        description: error.message || "Your Profile updated Faileld.",
+        title: "Image Upload Failed",
+        description:
+          error?.message || "Profile image upload failed. Please try again.",
         type: "error",
       });
     } finally {
@@ -376,8 +396,7 @@ export default function CitizenProfilePage() {
       <div className="flex min-h-[70vh] items-center justify-center bg-[#F8F9FB]">
         <div className="text-center">
           <Loader2 className="mx-auto h-9 w-9 animate-spin text-gray-800" />
-
-          <p className="mt-4 text-sm font-medium text-gray-500">
+          <p className="mt-4 text-sm text-gray-500">
             Loading your profile...
           </p>
         </div>
@@ -418,21 +437,29 @@ export default function CitizenProfilePage() {
   }
 
   // ========================================
-  // PROFILE DATA
+  // PROFILE VALUES
   // ========================================
 
   const profileImage =
-    citizen.profileImage || citizen.profilePhoto || citizen.image;
+    citizen.profileImage ||
+    citizen.profilePhoto ||
+    citizen.image;
 
   const citizenName = citizen.name || "Citizen";
 
   const initials = citizenName
     .split(" ")
     .filter(Boolean)
-    .map((word: string) => word[0])
+    .map((word) => word[0])
     .join("")
     .slice(0, 2)
     .toUpperCase();
+
+  const emailVerified =
+    citizen.isEmailVerified || citizen.emailVerified;
+
+  const phoneVerified =
+    citizen.isPhoneVerified || citizen.phoneVerified;
 
   const stats = [
     {
@@ -468,7 +495,8 @@ export default function CitizenProfilePage() {
   return (
     <div className="min-h-screen bg-[#F8F9FB] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        {/* HEADER */}
+
+        {/* PAGE HEADER */}
 
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
@@ -501,6 +529,7 @@ export default function CitizenProfilePage() {
 
           <div className="px-5 pb-6 sm:px-8">
             <div className="-mt-12 flex flex-col gap-5 sm:-mt-14 sm:flex-row sm:items-end sm:justify-between">
+
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
                 <div className="relative flex h-24 w-24 items-center justify-center rounded-2xl border-4 border-white bg-gray-200 text-3xl font-bold text-gray-700 shadow-sm sm:h-28 sm:w-28">
                   {profileImage ? (
@@ -540,11 +569,13 @@ export default function CitizenProfilePage() {
                   </p>
 
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      emailVerified
+                        ? "bg-green-50 text-green-700"
+                        : "bg-orange-50 text-orange-700"
+                    }`}>
                       <ShieldCheck size={13} />
-                      {citizen.isEmailVerified || citizen.emailVerified
-                        ? "Email Verified"
-                        : "Email Not Verified"}
+                      {emailVerified ? "Email Verified" : "Email Not Verified"}
                     </span>
 
                     <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
@@ -578,9 +609,7 @@ export default function CitizenProfilePage() {
                 className="rounded-2xl border border-gray-200 bg-white p-5 transition hover:-translate-y-1 hover:shadow-md"
               >
                 <div className="flex items-center justify-between">
-                  <div
-                    className={`flex h-11 w-11 items-center justify-center rounded-xl ${stat.color}`}
-                  >
+                  <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${stat.color}`}>
                     <Icon size={21} />
                   </div>
 
@@ -591,7 +620,9 @@ export default function CitizenProfilePage() {
                   {stat.value}
                 </h3>
 
-                <p className="mt-1 text-sm text-gray-500">{stat.label}</p>
+                <p className="mt-1 text-sm text-gray-500">
+                  {stat.label}
+                </p>
               </div>
             );
           })}
@@ -600,9 +631,11 @@ export default function CitizenProfilePage() {
         {/* MAIN CONTENT */}
 
         <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-3">
-          {/* LEFT CONTENT */}
+
+          {/* LEFT SIDE */}
 
           <div className="space-y-7 lg:col-span-2">
+
             {/* PERSONAL INFORMATION */}
 
             <section className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-7">
@@ -621,57 +654,84 @@ export default function CitizenProfilePage() {
               </div>
 
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                {[
-                  { label: "Full Name", key: "name" as const, icon: User },
-                  { label: "Email Address", key: "email" as const, icon: Mail },
-                  { label: "Phone Number", key: "phone" as const, icon: Phone },
-                  {
-                    label: "Street Address",
-                    key: "address" as const,
-                    icon: MapPin,
-                  },
-                  { label: "City", key: "city" as const, icon: MapPin },
-                  {
-                    label: "Postal Code",
-                    key: "postalCode" as const,
-                    icon: BriefcaseBusiness,
-                  },
-                ].map((field) => {
-                  const Icon = field.icon;
 
-                  const isEmail = field.key === "email";
+                {/* NAME */}
 
-                  const value = isEmail
-                    ? citizen.email || ""
-                    : formData[field.key];
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-600">
+                    Full Name
+                  </label>
 
-                  return (
-                    <div key={field.key}>
-                      <label className="mb-2 block text-sm font-medium text-gray-600">
-                        {field.label}
-                      </label>
+                  <div className="relative">
+                    <User size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
 
-                      <div className="relative">
-                        <Icon
-                          size={17}
-                          className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                        />
+                    <input
+                      type="text"
+                      disabled={!isEditing}
+                      value={formData.name}
+                      onChange={(e) => handleChange("name", e.target.value)}
+                      className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-3 text-sm text-gray-800 outline-none focus:border-black focus:bg-white disabled:opacity-80"
+                    />
+                  </div>
+                </div>
 
-                        <input
-                          type="text"
-                          disabled={!isEditing || isEmail}
-                          value={value}
-                          onChange={(e) => {
-                            if (field.key !== "email") {
-                              handleChange(field.key, e.target.value);
-                            }
-                          }}
-                          className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-3 text-sm text-gray-800 outline-none transition focus:border-black focus:bg-white disabled:cursor-default disabled:opacity-80"
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+                {/* EMAIL */}
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-600">
+                    Email Address
+                  </label>
+
+                  <div className="relative">
+                    <Mail size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+
+                    <input
+                      type="email"
+                      disabled
+                      value={citizen.email || ""}
+                      className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-3 text-sm text-gray-800 opacity-80"
+                    />
+                  </div>
+                </div>
+
+                {/* PHONE */}
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-600">
+                    Phone Number
+                  </label>
+
+                  <div className="relative">
+                    <Phone size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+
+                    <input
+                      type="tel"
+                      disabled={!isEditing}
+                      value={formData.phone}
+                      onChange={(e) => handleChange("phone", e.target.value)}
+                      className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-3 text-sm text-gray-800 outline-none focus:border-black focus:bg-white disabled:opacity-80"
+                    />
+                  </div>
+                </div>
+
+                {/* ADDRESS */}
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-600">
+                    Address
+                  </label>
+
+                  <div className="relative">
+                    <MapPin size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+
+                    <input
+                      type="text"
+                      disabled
+                      value={citizen.address || "Not provided"}
+                      className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-3 text-sm text-gray-800 opacity-80"
+                    />
+                  </div>
+                </div>
               </div>
 
               {isEditing && (
@@ -727,6 +787,7 @@ export default function CitizenProfilePage() {
               {complaintsIsError ? (
                 <div className="rounded-xl bg-red-50 p-4 text-sm text-red-600">
                   Unable to load complaint history.
+
                   <button
                     onClick={() => refetchComplaints()}
                     className="ml-2 font-semibold underline"
@@ -771,9 +832,9 @@ export default function CitizenProfilePage() {
                           </h4>
 
                           <p className="mt-1 text-xs text-gray-500">
-                            {complaint.category?.name ||
-                              complaint.category ||
-                              "General"}
+                            {typeof complaint.category === "object"
+                              ? complaint.category?.name || "General"
+                              : complaint.category || "General"}
                           </p>
 
                           <p className="mt-1 text-xs text-gray-400">
@@ -782,9 +843,7 @@ export default function CitizenProfilePage() {
                         </div>
                       </div>
 
-                      <span
-                        className={`w-fit rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(complaint.status)}`}
-                      >
+                      <span className={`w-fit rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(complaint.status)}`}>
                         {(complaint.status || "PENDING").replaceAll("_", " ")}
                       </span>
                     </div>
@@ -794,9 +853,10 @@ export default function CitizenProfilePage() {
             </section>
           </div>
 
-          {/* RIGHT SIDEBAR */}
+          {/* RIGHT SIDE */}
 
           <div className="space-y-7">
+
             {/* ACCOUNT INFORMATION */}
 
             <section className="rounded-2xl border border-gray-200 bg-white p-6">
@@ -811,7 +871,9 @@ export default function CitizenProfilePage() {
                   </div>
 
                   <div>
-                    <p className="text-xs text-gray-500">Member Since</p>
+                    <p className="text-xs text-gray-500">
+                      Member Since
+                    </p>
 
                     <p className="mt-1 text-sm font-semibold text-gray-800">
                       {formatDate(citizen.createdAt)}
@@ -825,18 +887,12 @@ export default function CitizenProfilePage() {
                   </div>
 
                   <div>
-                    <p className="text-xs text-gray-500">Email Status</p>
+                    <p className="text-xs text-gray-500">
+                      Email Status
+                    </p>
 
-                    <p
-                      className={`mt-1 text-sm font-semibold ${
-                        citizen.isEmailVerified || citizen.emailVerified
-                          ? "text-green-700"
-                          : "text-orange-600"
-                      }`}
-                    >
-                      {citizen.isEmailVerified || citizen.emailVerified
-                        ? "Verified"
-                        : "Not Verified"}
+                    <p className={`mt-1 text-sm font-semibold ${emailVerified ? "text-green-700" : "text-orange-600"}`}>
+                      {emailVerified ? "Verified" : "Not Verified"}
                     </p>
                   </div>
                 </div>
@@ -847,18 +903,12 @@ export default function CitizenProfilePage() {
                   </div>
 
                   <div>
-                    <p className="text-xs text-gray-500">Phone Status</p>
+                    <p className="text-xs text-gray-500">
+                      Phone Status
+                    </p>
 
-                    <p
-                      className={`mt-1 text-sm font-semibold ${
-                        citizen.isPhoneVerified || citizen.phoneVerified
-                          ? "text-green-700"
-                          : "text-orange-600"
-                      }`}
-                    >
-                      {citizen.isPhoneVerified || citizen.phoneVerified
-                        ? "Verified"
-                        : "Not Verified"}
+                    <p className={`mt-1 text-sm font-semibold ${phoneVerified ? "text-green-700" : "text-orange-600"}`}>
+                      {phoneVerified ? "Verified" : "Not Verified"}
                     </p>
                   </div>
                 </div>
@@ -869,7 +919,9 @@ export default function CitizenProfilePage() {
                   </div>
 
                   <div>
-                    <p className="text-xs text-gray-500">Account Role</p>
+                    <p className="text-xs text-gray-500">
+                      Account Role
+                    </p>
 
                     <p className="mt-1 text-sm font-semibold text-gray-800">
                       {citizen.role || "CITIZEN"}
@@ -879,7 +931,7 @@ export default function CitizenProfilePage() {
               </div>
             </section>
 
-            {/* SETTINGS */}
+            {/* ACCOUNT SETTINGS */}
 
             <section className="rounded-2xl border border-gray-200 bg-white p-6">
               <h3 className="text-base font-bold text-gray-900">
@@ -934,18 +986,20 @@ export default function CitizenProfilePage() {
               </div>
             </section>
 
-            {/* SUPPORT CARD */}
+            {/* SUPPORT */}
 
             <section className="rounded-2xl bg-black p-6 text-white">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10">
                 <MessageSquare size={21} />
               </div>
 
-              <h3 className="mt-5 text-lg font-bold">Need Assistance?</h3>
+              <h3 className="mt-5 text-lg font-bold">
+                Need Assistance?
+              </h3>
 
               <p className="mt-2 text-sm leading-6 text-gray-400">
-                Have questions about your account or complaints? Our team is
-                ready to help.
+                Have questions about your account or complaints?
+                Our team is ready to help.
               </p>
 
               <Link
