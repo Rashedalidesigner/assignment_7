@@ -15,7 +15,7 @@ export const userRegister = (payload: {
 
 export const logoutUser = async () => {
   return apiClient("/auth/logout", {
-    method: "POST"
+    method: "POST",
   });
 };
 
@@ -23,19 +23,17 @@ export const getCurrentUser = async () => {
   return apiClient("/auth/me");
 };
 
-
-export const getAllUsers = ()=>{
+export const getAllUsers = () => {
   return apiClient("/user", {
-    method: "GET"
+    method: "GET",
   });
-}
+};
 
-export const deleteUser = (id:string)=>{
+export const deleteUser = (id: string) => {
   return apiClient(`/user/${id}`, {
-    method: "DELETE"
+    method: "DELETE",
   });
-}
-
+};
 
 export const GoogleOAuth = (payload: { idToken: string }) => {
   return apiClient("/auth/google", {
@@ -47,7 +45,7 @@ export const GoogleOAuth = (payload: { idToken: string }) => {
 
 export const RegisterUser = (payload: {
   name: string;
-  email: string;  
+  email: string;
   password: string;
   phone: string;
 }) => {
@@ -55,33 +53,34 @@ export const RegisterUser = (payload: {
     method: "POST",
     body: payload,
   });
-}
+};
 
-export const verifyEmail = (payload: { email: string, otp: string }) => {
+export const verifyEmail = (payload: { email: string; otp: string }) => {
   return apiClient("/auth/verify-email", {
     method: "POST",
     body: payload,
   });
-}
+};
 
 export const forgotPassword = (payload: { email: string }) => {
   return apiClient("/auth/forgot-password", {
     method: "POST",
     body: payload,
   });
-}
+};
 
-export const resetPassword = (payload:{email:string, otp:string, newPassword:string}) => {
+export const resetPassword = (payload: {
+  email: string;
+  otp: string;
+  newPassword: string;
+}) => {
   return apiClient("/auth/reset-password", {
     method: "POST",
     body: payload,
   });
-}
+};
 
-export const updateUserProfile = (payload: {
-  name: string;
-  phone: string;
-}) => {
+export const updateUserProfile = (payload: { name: string; phone: string }) => {
   return apiClient("/user/profile", {
     method: "PATCH",
     body: payload,
@@ -135,138 +134,181 @@ export const staffApplication = (payload: StaffApplicationPayload) => {
     body: formData,
   });
 };
-export const technicianApplication = (payload:{
+export const technicianApplication = (payload: {
   name: string;
   email: string;
   phone: string;
   experienceYears: number;
   specialization: [];
-})=>{
+}) => {
   return apiClient("/technician/applay-technician", {
     method: "POST",
-    body: payload
+    body: payload,
   });
-}
+};
 
-export const getStaff = ()=>{
+export const getStaff = () => {
   return apiClient("/staff", {
-    method: "GET"
+    method: "GET",
   });
-}
+};
 
-export const getTechnicians = ()=>{
+export const getTechnicians = () => {
   return apiClient("/technician", {
-    method: "GET"
+    method: "GET",
   });
-}
+};
 
-const status:object = {
-  status:"APROVED"
-}
+const status: object = {
+  status: "APROVED",
+};
 
-export const approveStaff = (id:string)=>{
+export const approveStaff = (id: string) => {
   return apiClient(`/staff/aproved/${id}`, {
     method: "PATCH",
-    body:JSON.stringify(status)
+    body: JSON.stringify(status),
   });
-}
+};
 
-export const approveTechnician = (id:string)=>{
+export const approveTechnician = (id: string) => {
   return apiClient(`/technician/approvied-technician/${id}`, {
     method: "PATCH",
-    body:JSON.stringify(status)
+    body: JSON.stringify(status),
   });
-}
+};
 
-export const deleteStaff = (id:string)=>{
+export const deleteStaff = (id: string) => {
   return apiClient(`/staff/${id}`, {
-    method: "DELETE"
+    method: "DELETE",
   });
-}
-export const deleteTechnician = (id:string)=>{
+};
+export const deleteTechnician = (id: string) => {
   return apiClient(`/technician/${id}`, {
-    method: "DELETE"
+    method: "DELETE",
   });
-}
+};
 
-export const getDepartments = ()=>{
+export const getDepartments = () => {
   return apiClient("/department", {
-    method: "GET"
+    method: "GET",
   });
-}
-export const createDepartment = (payload:{name:string, description:string, code:string, email:string, phone:string})=>{
+};
+export const createDepartment = (payload: {
+  name: string;
+  description: string;
+  code: string;
+  email: string;
+  phone: string;
+}) => {
   return apiClient("/department", {
     method: "POST",
-    body: payload
+    body: payload,
   });
-}
+};
 
-export const updateDepartment = (payload:{name:string, description:string, code:string, email:string, phone:string}, id:string)=>{
+export const updateDepartment = (
+  payload: {
+    name: string;
+    description: string;
+    code: string;
+    email: string;
+    phone: string;
+  },
+  id: string,
+) => {
   return apiClient(`/department/${id}`, {
     method: "PATCH",
-    body: payload
+    body: payload,
   });
-}
+};
 
-export const deleteDepartment = (id:string)=>{
+export const deleteDepartment = (id: string) => {
   return apiClient(`/department/${id}`, {
-    method: "DELETE"
+    method: "DELETE",
   });
-}
+};
 
-export const getLocations = ()=>{
+export const getLocations = () => {
   return apiClient("/location", {
-    method: "GET"
+    method: "GET",
   });
-}
+};
 
-
-export const createLocation = (payload:{name:string, addressLine:string, area:string, ward:string, city:string,postalCode:number, latitude:number, longitude:number, landmark:string})=>{
+export const createLocation = (payload: {
+  name: string;
+  addressLine: string;
+  area: string;
+  ward: string;
+  city: string;
+  postalCode: number;
+  latitude: number;
+  longitude: number;
+  landmark: string;
+}) => {
   return apiClient("/location", {
     method: "POST",
-    body: payload
+    body: payload,
   });
-}
+};
 
-export const updateLocation = (payload:{name:string, addressLine:string, area:string, ward:string, city:string,postalCode:number, latitude:number, longitude:number, landmark:string}, id:string)=>{
+export const updateLocation = (
+  payload: {
+    name: string;
+    addressLine: string;
+    area: string;
+    ward: string;
+    city: string;
+    postalCode: number;
+    latitude: number;
+    longitude: number;
+    landmark: string;
+  },
+  id: string,
+) => {
   return apiClient(`/location/${id}`, {
     method: "PUT",
-    body: payload
+    body: payload,
   });
-}
+};
 
-export const deleteLocation = (id:string)=>{
+export const deleteLocation = (id: string) => {
   return apiClient(`/location/${id}`, {
-    method: "DELETE"
+    method: "DELETE",
   });
-}
+};
 
-export const createCategory = (payload:{name:string, description:string,departmentId:string})=>{
+export const createCategory = (payload: {
+  name: string;
+  description: string;
+  departmentId: string;
+}) => {
   return apiClient("/category", {
     method: "POST",
-    body: payload
+    body: payload,
   });
-}
+};
 
-export const updateCategory = (payload:{name:string, description:string}, id:string)=>{
+export const updateCategory = (
+  payload: { name: string; description: string },
+  id: string,
+) => {
   return apiClient(`/category/${id}`, {
     method: "PUT",
-    body: payload
+    body: payload,
   });
-}
+};
 
-export const deleteCategory = (id:string)=>{
+export const deleteCategory = (id: string) => {
   return apiClient(`/category/${id}`, {
-    method: "DELETE"
+    method: "DELETE",
   });
-}
+};
 
-export const getCategories = ()=>{
+export const getCategories = () => {
   return apiClient("/category", {
-    method: "GET"
+    method: "GET",
   });
-}
-         
+};
 
 export const createComplaint = (payload: {
   title: string;
@@ -295,72 +337,89 @@ export const createComplaint = (payload: {
   });
 };
 
-
-
-export const updateComplaint = (payload:{title:string, description:string, status:string, priority:string}, id:string)=>{
+export const updateComplaint = (
+  payload: {
+    title: string;
+    description: string;
+    status: string;
+    priority: string;
+  },
+  id: string,
+) => {
   return apiClient(`/complaint/${id}`, {
     method: "PATCH",
-    body: payload
+    body: payload,
   });
-}
+};
 
-export const deleteComplaint = (id:string)=>{
+export const deleteComplaint = (id: string) => {
   return apiClient(`/complaint/${id}`, {
-    method: "DELETE"
+    method: "DELETE",
   });
-}
+};
 
-export const getComplaints = ()=>{
+export const getComplaints = () => {
   return apiClient("/complaint", {
-    method: "GET"
+    method: "GET",
   });
-}
+};
 
-
-export const feedBack = (payload:{complaintId:string, authorId:string, rating:number, comment:string})=>{
+export const feedBack = (payload: {
+  complaintId: string;
+  authorId: string;
+  rating: number;
+  comment: string;
+}) => {
   return apiClient("/feedback", {
     method: "POST",
-    body: payload
+    body: payload,
   });
-}
+};
 
-export const getFeedbacks = ()=>{
+export const getFeedbacks = () => {
   return apiClient("/feedback", {
-    method: "GET"
+    method: "GET",
   });
-}
+};
 
-export const deleteFeedback = (id:string)=>{
+export const deleteFeedback = (id: string) => {
   return apiClient(`/feedback/${id}`, {
-    method: "DELETE"
+    method: "DELETE",
   });
-}
+};
 
-export const createAssignment = (payload:{technicianId:string, compaintId:string, workStatus:string})=>{
+export const createAssignment = (payload: {
+  technicianId: string;
+  compaintId: string;
+  workStatus: string;
+}) => {
   return apiClient("/assignment", {
     method: "POST",
-    body: payload
+    body: payload,
   });
-}
+};
 
-export const updateAssignment = (payload:{technicianId:string, workStatus:string}, id:string)=>{
+export const updateAssignment = (
+  payload: { technicianId: string; workStatus: string },
+  id: string,
+) => {
   return apiClient(`/assignment/${id}`, {
     method: "PATCH",
-    body: payload
+    body: payload,
   });
-}
+};
 
-export const deleteAssignment = (id:string)=>{
+export const deleteAssignment = (id: string) => {
   return apiClient(`/assignment/${id}`, {
-    method: "DELETE"
+    method: "DELETE",
   });
-}
+};
 
-export const getAssignments = ()=>{
+export const getAssignments = () => {
   return apiClient("/assignment", {
-    method: "GET"
+    method: "GET",
   });
-}
+};
 
 export const createAttachment = (payload: {
   complaintId: string;
@@ -377,9 +436,8 @@ export const createAttachment = (payload: {
   });
 };
 
-export const getAttachments = ()=>{
+export const getAttachments = () => {
   return apiClient("/addAttchment", {
-    method: "GET"
+    method: "GET",
   });
-}
-
+};

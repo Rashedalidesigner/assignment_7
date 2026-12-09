@@ -1,141 +1,227 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import {
   Building2,
-  Menu,
-  X,
-  ArrowRight,
-  Home,
-  Info,
-  FileText,
-  Search,
-  BriefcaseBusiness,
+  Camera,
+  Globe2,
+  Link as LinkIcon,
+  Mail,
+  MapPin,
+  Phone,
+  ArrowUpRight,
+  ShieldCheck,
 } from "lucide-react";
 
-const navLinks = [
-  { name: "Home", href: "/", icon: Home },
-  { name: "Services", href: "/services", icon: BriefcaseBusiness },
-  { name: "Complaints", href: "/complaints", icon: FileText },
-  { name: "Track Complaint", href: "/track-complaint", icon: Search },
-  { name: "About", href: "/about", icon: Info },
+const quickLinks = [
+  { name: "Home", href: "/" },
+  { name: "About Us", href: "/about" },
+  { name: "Services", href: "/services" },
+  { name: "Complaints", href: "/complaints" },
+  { name: "Track Complaint", href: "/track-complaint" },
+];
+
+const serviceLinks = [
+  { name: "Submit a Complaint", href: "/complaints" },
+  { name: "Track Your Complaint", href: "/track-complaint" },
+  { name: "Citizen Services", href: "/services" },
+  { name: "Create Account", href: "/register" },
+  { name: "Sign In", href: "/login" },
+];
+
+const socialLinks = [
+  { icon: Globe2, href: "https://facebook.com", label: "Facebook" },
+  { icon: Camera, href: "https://instagram.com", label: "Instagram" },
+  { icon: LinkIcon, href: "https://linkedin.com", label: "LinkedIn" },
 ];
 
 export default function Footer() {
-  const [menuOpen, setMenuOpen] = useState(false);
-
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-black text-white">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-        {/* Logo */}
-        <Link href="/" className="group flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-black transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
-            <Building2 size={21} />
-          </div>
+    <footer className="relative overflow-hidden border-t border-white/10 bg-black text-white">
+      {/* Background decoration */}
+      <div className="pointer-events-none absolute -right-40 -top-40 h-96 w-96 rounded-full bg-white/4 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-40 -left-40 h-96 w-96 rounded-full bg-white/3 blur-3xl" />
 
-          <div>
-            <h1 className="text-lg font-bold tracking-tight text-white">
-              CityCare
-            </h1>
-            <p className="text-[10px] text-gray-400">
-              City Complaint Management
-            </p>
-          </div>
-        </Link>
+      <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
 
-        {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-7 md:flex">
-          {navLinks.map((link) => (
-            <Link
-              key={link.name}
-              href={link.href}
-              className="group relative py-2 text-sm font-medium text-gray-400 transition-colors duration-300 hover:text-white"
-            >
-              {link.name}
+        {/* Main Footer */}
+        <div className="grid grid-cols-1 gap-12 py-16 sm:grid-cols-2 lg:grid-cols-4 lg:gap-10">
 
-              <span className="absolute bottom-0 left-0 h-0.5 w-0 bg-white transition-all duration-300 group-hover:w-full" />
+          {/* Brand */}
+          <div className="lg:col-span-1">
+            <Link href="/" className="group inline-flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-black transition-transform duration-300 group-hover:rotate-3 group-hover:scale-105">
+                <Building2 size={25} />
+              </div>
+
+              <div>
+                <h2 className="text-xl font-bold tracking-tight">
+                  CityCare
+                </h2>
+                <p className="text-[10px] tracking-wider text-gray-500">
+                  CITY COMPLAINT MANAGEMENT
+                </p>
+              </div>
             </Link>
-          ))}
-        </nav>
 
-        {/* Desktop Auth Buttons */}
-        <div className="hidden items-center gap-3 md:flex">
-          <Link
-            href="/login"
-            className="rounded-lg px-4 py-2 text-sm font-medium text-gray-300 transition-colors duration-300 hover:bg-white/10 hover:text-white"
-          >
-            Login
-          </Link>
+            <p className="mt-6 max-w-xs text-sm leading-7 text-gray-400">
+              Making cities better through transparency, accountability,
+              and citizen engagement. Your voice matters, and we're here
+              to make it heard.
+            </p>
 
-          <Link
-            href="/register"
-            className="group flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black transition-all duration-300 hover:bg-gray-200"
-          >
-            Get Started
-            <ArrowRight
-              size={15}
-              className="transition-transform duration-300 group-hover:translate-x-1"
-            />
-          </Link>
-        </div>
-
-        {/* Mobile Toggle */}
-        <button
-          onClick={() => setMenuOpen(!menuOpen)}
-          aria-label="Toggle navigation menu"
-          aria-expanded={menuOpen}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 text-white transition-all duration-300 hover:bg-white/10 md:hidden"
-        >
-          {menuOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
-      </div>
-
-      {/* Mobile Menu */}
-      <div
-        className={`grid transition-all duration-300 ease-in-out md:hidden ${
-          menuOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-        }`}
-      >
-        <div className="overflow-hidden">
-          <nav className="border-t border-white/10 bg-black px-4 py-3">
-            {navLinks.map((link) => {
-              const Icon = link.icon;
-
-              return (
-                <Link
-                  key={link.name}
-                  href={link.href}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-gray-400 transition-all duration-200 hover:bg-white/5 hover:text-white"
+            {/* Social Links */}
+            <div className="mt-7 flex items-center gap-3">
+              {socialLinks.map(({ icon: Icon, href, label }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={label}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 text-gray-400 transition-all duration-300 hover:border-white hover:bg-white hover:text-black"
                 >
                   <Icon size={17} />
-                  {link.name}
-                </Link>
-              );
-            })}
-
-            {/* Mobile Auth Buttons */}
-            <div className="mt-3 flex gap-3 border-t border-white/10 pt-4">
-              <Link
-                href="/login"
-                onClick={() => setMenuOpen(false)}
-                className="flex-1 rounded-lg border border-white/10 py-2.5 text-center text-sm font-medium text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
-              >
-                Login
-              </Link>
-
-              <Link
-                href="/register"
-                onClick={() => setMenuOpen(false)}
-                className="flex-1 rounded-lg bg-white py-2.5 text-center text-sm font-semibold text-black transition-colors hover:bg-gray-200"
-              >
-                Get Started
-              </Link>
+                </a>
+              ))}
             </div>
-          </nav>
+          </div>
+
+          {/* Quick Links */}
+          <div>
+            <h3 className="mb-6 text-sm font-semibold tracking-wider text-white">
+              QUICK LINKS
+            </h3>
+
+            <ul className="space-y-4">
+              {quickLinks.map((link) => (
+                <li key={link.name}>
+                  <Link
+                    href={link.href}
+                    className="group inline-flex items-center gap-2 text-sm text-gray-400 transition-colors hover:text-white"
+                  >
+                    <span className="h-1 w-1 rounded-full bg-gray-600 transition-colors group-hover:bg-white" />
+                    {link.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Services */}
+          <div>
+            <h3 className="mb-6 text-sm font-semibold tracking-wider text-white">
+              OUR SERVICES
+            </h3>
+
+            <ul className="space-y-4">
+              {serviceLinks.map((link) => (
+                <li key={link.name}>
+                  <Link
+                    href={link.href}
+                    className="group inline-flex items-center gap-2 text-sm text-gray-400 transition-colors hover:text-white"
+                  >
+                    <span className="h-1 w-1 rounded-full bg-gray-600 transition-colors group-hover:bg-white" />
+                    {link.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Contact */}
+          <div>
+            <h3 className="mb-6 text-sm font-semibold tracking-wider text-white">
+              GET IN TOUCH
+            </h3>
+
+            <p className="mb-6 text-sm leading-6 text-gray-400">
+              Have questions or need assistance? Our team is ready to help.
+            </p>
+
+            <div className="space-y-5">
+              <a
+                href="mailto:support@citycare.com"
+                className="group flex items-start gap-3"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 text-gray-400 transition-colors group-hover:bg-white group-hover:text-black">
+                  <Mail size={16} />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500">Email us</p>
+                  <p className="mt-1 text-sm text-gray-300 transition-colors group-hover:text-white">
+                    support@citycare.com
+                  </p>
+                </div>
+              </a>
+
+              <a
+                href="tel:+8801000000000"
+                className="group flex items-start gap-3"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 text-gray-400 transition-colors group-hover:bg-white group-hover:text-black">
+                  <Phone size={16} />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500">Call us</p>
+                  <p className="mt-1 text-sm text-gray-300 transition-colors group-hover:text-white">
+                    +880 1000-000000
+                  </p>
+                </div>
+              </a>
+
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 text-gray-400">
+                  <MapPin size={16} />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500">Location</p>
+                  <p className="mt-1 text-sm text-gray-300">
+                    City Administration Office
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Footer */}
+        <div className="flex flex-col gap-5 border-t border-white/10 py-7 sm:flex-row sm:items-center sm:justify-between">
+
+          <p className="text-center text-xs text-gray-500 sm:text-left">
+            © {new Date().getFullYear()} CityCare. All rights reserved.
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-6">
+            <Link
+              href="/privacy"
+              className="text-xs text-gray-500 transition-colors hover:text-white"
+            >
+              Privacy Policy
+            </Link>
+
+            <Link
+              href="/terms"
+              className="text-xs text-gray-500 transition-colors hover:text-white"
+            >
+              Terms & Conditions
+            </Link>
+
+            <div className="flex items-center gap-1.5 text-xs text-gray-500">
+              <ShieldCheck size={14} />
+              Citizen First
+            </div>
+
+            <Link
+              href="/"
+              aria-label="Back to top"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-gray-400 transition-all hover:bg-white hover:text-black"
+            >
+              <ArrowUpRight size={17} />
+            </Link>
+          </div>
         </div>
       </div>
-    </header>
+    </footer>
   );
 }
