@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  changeUserPassword,
   deleteUser,
   forgotPassword,
   getAllUsers,
@@ -14,9 +15,12 @@ import {
   logoutUser,
   RegisterUser,
   resetPassword,
+  updateUserProfile,
+  uploadProfileImage,
   userLogin,
   verifyEmail,
 } from "@/api";
+import apiClient from "@/lib/apiClient";
 
 // ========================================
 // AUTH HOOKS
@@ -30,6 +34,25 @@ export const useLogin = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["user"] });
     },
+  });
+};
+
+export const useUpdateUserProfile = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: updateUserProfile,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["user"],
+      });
+    },
+  });
+};
+
+export const useChangeUserPassword = () => {
+  return useMutation({
+    mutationFn: changeUserPassword,
   });
 };
 
@@ -103,5 +126,19 @@ export const useForgotPassword = () => {
 export const useResetPassword = () => {
   return useMutation({
     mutationFn: resetPassword,
+  });
+};
+
+export const useUploadProfileImage = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: uploadProfileImage,
+
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["user"],
+      });
+    },
   });
 };

@@ -78,6 +78,39 @@ export const resetPassword = (payload:{email:string, otp:string, newPassword:str
   });
 }
 
+export const updateUserProfile = (payload: {
+  name: string;
+  phone: string;
+}) => {
+  return apiClient("/user/profile", {
+    method: "PATCH",
+    body: payload,
+    credentials: "include",
+  });
+};
+
+export const changeUserPassword = (payload: {
+  currentPassword: string;
+  newPassword: string;
+}) => {
+  return apiClient("/user/change-password", {
+    method: "PATCH",
+    body: payload,
+    credentials: "include",
+  });
+};
+
+export const uploadProfileImage = (file: File) => {
+  const formData = new FormData();
+  formData.append("profileImage", file);
+
+  return apiClient("/user/profile-image", {
+    method: "PATCH",
+    body: formData,
+    credentials: "include",
+  });
+};
+
 export interface StaffApplicationPayload {
   name: string;
   email: string;
