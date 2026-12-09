@@ -10,7 +10,6 @@ import {
   ArrowRight,
   UserRound,
   Settings,
-  ChevronDown,
   UserCircle,
   LogOut,
 } from "lucide-react";
@@ -22,6 +21,52 @@ import { Button } from "@/components/ui/button";
 import { useGetMe, useLogout } from "@/hooks";
 import { toast } from "@/components/ui/toast";
 
+interface ProfileAvatarProps {
+  imageUrl?: string;
+  size?: number;
+}
+
+function ProfileAvatar({
+  imageUrl,
+  size = 40,
+}: ProfileAvatarProps) {
+  const [imageError, setImageError] = useState(false);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [imageUrl]);
+
+  return (
+    <div
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-gray-100 text-gray-600"
+      style={{ width: size, height: size }}
+    >
+      {imageUrl && !imageError ? (
+        <img
+          src={imageUrl}
+          alt="Profile"
+          className="h-full w-full rounded-full object-cover"
+          onError={() => setImageError(true)}
+        />
+      ) : (
+        <UserRound size={size * 0.55} />
+      )}
+    </div>
+  );
+}
+
+function extractUser(response: any) {
+  return (
+    response?.data?.data?.user ??
+    response?.data?.user ??
+    response?.data?.data ??
+    response?.data ??
+    response?.user ??
+    response ??
+    null
+  );
+}
+
 export default function Header() {
   const [isOpen, setIsOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -31,7 +76,7 @@ export default function Header() {
   const queryClient = useQueryClient();
 
   const {
-    data: user,
+    data: userResponse,
     isLoading,
     refetch: refetchUser,
   } = useGetMe();
@@ -41,7 +86,18 @@ export default function Header() {
     isPending: isLoggingOut,
   } = useLogout();
 
-  const isLoggedIn = Boolean(user);
+  // Extract actual user object from API response
+  const user = extractUser(userResponse);
+
+  // Your backend returns imageurl in lowercase
+  const profileImage =
+    user?.imageurl ||
+    user?.profileImage ||
+    user?.profilePhoto ||
+    user?.image ||
+    "";
+
+  const isLoggedIn = Boolean(user?.id || user?.email);
 
   useEffect(() => {
     if (pathname !== "/login" && pathname !== "/register") {
@@ -114,27 +170,43 @@ export default function Header() {
   const AuthButtons = () => {
     if (isLoading) {
       return (
-        <div className="h-9 w-20 animate-pulse rounded-md bg-gray-200" />
+        <div className="h-10 w-10 animate-pulse rounded-full bg-gray-200" />
       );
     }
 
     if (isLoggedIn) {
       return (
         <div className="relative flex items-center gap-2">
-          {/* Profile Icon */}
+          {/* Profile Image Button */}
           <button
             type="button"
-            onClick={() => setProfileMenuOpen((prev) => !prev)}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-gray-50 text-gray-700 transition hover:border-black hover:bg-gray-100"
+            onClick={() =>
+              setProfileMenuOpen((prev) => !prev)
+            }
+            className="rounded-full transition hover:ring-2 hover:ring-lime-400 hover:ring-offset-2"
             aria-label="Open profile menu"
             aria-expanded={profileMenuOpen}
           >
-            <UserRound size={21} />
+            <ProfileAvatar imageUrl={profileImage} size={42} />
           </button>
 
           {/* Profile Dropdown */}
           {profileMenuOpen && (
-            <div className="absolute right-0 top-12 z-50 w-52 overflow-hidden rounded-xl border border-gray-200 bg-white py-2 shadow-xl">
+            <div className="absolute right-0 top-14 z-50 w-56 overflow-hidden rounded-xl border border-gray-200 bg-white py-2 shadow-xl">
+              {/* User Information */}
+              <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-3">
+                <ProfileAvatar imageUrl={profileImage} size={38} />
+
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-gray-900">
+                    {user?.name || "Citizen"}
+                  </p>
+                  <p className="truncate text-xs text-gray-500">
+                    {user?.email || ""}
+                  </p>
+                </div>
+              </div>
+
               <Link
                 href="/profile"
                 onClick={() => setProfileMenuOpen(false)}
@@ -212,6 +284,7 @@ export default function Header() {
               }`}
             >
               {link.name}
+
               {isActive(link.href) && (
                 <span className="mt-1 block h-0.5 rounded-full bg-black" />
               )}
@@ -252,7 +325,7 @@ export default function Header() {
       <div
         className={`overflow-hidden border-t border-gray-200 bg-white transition-all duration-300 ease-in-out lg:hidden ${
           isOpen
-            ? "max-h-162.5 opacity-100"
+            ? "max-h-175 opacity-100"
             : "max-h-0 border-transparent opacity-0"
         }`}
       >
@@ -285,8 +358,16 @@ export default function Header() {
                   onClick={() => setIsOpen(false)}
                   className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100"
                 >
-                  <UserCircle size={19} />
-                  Profile
+                  <ProfileAvatar imageUrl={profileImage} size={38} />
+
+                  <div className="min-w-0">
+                    <p className="font-semibold text-gray-900">
+                      {user?.name || "My Profile"}
+                    </p>
+                    <p className="truncate text-xs text-gray-500">
+                      {user?.email || ""}
+                    </p>
+                  </div>
                 </Link>
 
                 <Link
