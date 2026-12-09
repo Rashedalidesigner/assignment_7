@@ -16,6 +16,63 @@ import {
 import { useChangeUserPassword } from "@/hooks";
 import { toast } from "@/components/ui/toast";
 
+// Keep this component OUTSIDE ChangePasswordPage
+function PasswordField({
+  id,
+  label,
+  value,
+  onChange,
+  show,
+  toggle,
+  placeholder,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  show: boolean;
+  toggle: () => void;
+  placeholder: string;
+}) {
+  return (
+    <div className="space-y-2">
+      <label
+        htmlFor={id}
+        className="text-sm font-semibold text-gray-700"
+      >
+        {label}
+      </label>
+
+      <div className="relative">
+        <LockKeyhole
+          size={18}
+          className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+        />
+
+        <input
+          id={id}
+          name={id}
+          type={show ? "text" : "password"}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          autoComplete="off"
+          className="h-12 w-full rounded-xl border border-gray-200 bg-gray-50 pl-11 pr-12 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-lime-500 focus:bg-white focus:ring-4 focus:ring-lime-100"
+        />
+
+        <button
+          type="button"
+          onClick={toggle}
+          className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+          aria-label={show ? "Hide password" : "Show password"}
+        >
+          {show ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function ChangePasswordPage() {
   const router = useRouter();
   const changePasswordMutation = useChangeUserPassword();
@@ -106,56 +163,11 @@ export default function ChangePasswordPage() {
     );
   };
 
-  const PasswordField = ({
-    label,
-    value,
-    onChange,
-    show,
-    toggle,
-    placeholder,
-  }: {
-    label: string;
-    value: string;
-    onChange: (value: string) => void;
-    show: boolean;
-    toggle: () => void;
-    placeholder: string;
-  }) => (
-    <div className="space-y-2">
-      <label className="text-sm font-semibold text-gray-700">
-        {label}
-      </label>
-
-      <div className="relative">
-        <LockKeyhole
-          size={18}
-          className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-        />
-
-        <input
-          type={show ? "text" : "password"}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          className="h-12 w-full rounded-xl border border-gray-200 bg-gray-50 pl-11 pr-12 text-sm outline-none transition focus:border-lime-500 focus:bg-white focus:ring-4 focus:ring-lime-100"
-        />
-
-        <button
-          type="button"
-          onClick={toggle}
-          className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
-          aria-label={show ? "Hide password" : "Show password"}
-        >
-          {show ? <EyeOff size={18} /> : <Eye size={18} />}
-        </button>
-      </div>
-    </div>
-  );
-
   return (
     <div className="min-h-screen bg-[#F8FAFC] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
         <button
+          type="button"
           onClick={() => router.back()}
           className="mb-6 flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-gray-900"
         >
@@ -189,21 +201,23 @@ export default function ChangePasswordPage() {
 
             <form onSubmit={handleSubmit} className="space-y-6">
               <PasswordField
+                id="currentPassword"
                 label="Current Password"
                 value={currentPassword}
                 onChange={setCurrentPassword}
                 show={showCurrent}
-                toggle={() => setShowCurrent(!showCurrent)}
+                toggle={() => setShowCurrent((prev) => !prev)}
                 placeholder="Enter current password"
               />
 
               <div className="space-y-3">
                 <PasswordField
+                  id="newPassword"
                   label="New Password"
                   value={newPassword}
                   onChange={setNewPassword}
                   show={showNew}
-                  toggle={() => setShowNew(!showNew)}
+                  toggle={() => setShowNew((prev) => !prev)}
                   placeholder="Enter new password"
                 />
 
@@ -213,6 +227,7 @@ export default function ChangePasswordPage() {
                       <span className="text-gray-500">
                         Password strength
                       </span>
+
                       <span className="font-semibold text-gray-700">
                         {strength <= 2
                           ? "Weak"
@@ -243,11 +258,12 @@ export default function ChangePasswordPage() {
               </div>
 
               <PasswordField
+                id="confirmPassword"
                 label="Confirm New Password"
                 value={confirmPassword}
                 onChange={setConfirmPassword}
                 show={showConfirm}
-                toggle={() => setShowConfirm(!showConfirm)}
+                toggle={() => setShowConfirm((prev) => !prev)}
                 placeholder="Confirm new password"
               />
 
@@ -260,6 +276,7 @@ export default function ChangePasswordPage() {
                   }`}
                 >
                   <CheckCircle2 size={15} />
+
                   {newPassword === confirmPassword
                     ? "Passwords match"
                     : "Passwords do not match"}
@@ -298,7 +315,10 @@ export default function ChangePasswordPage() {
 
           <div className="space-y-5">
             <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-              <ShieldCheck size={25} className="mb-4 text-lime-600" />
+              <ShieldCheck
+                size={25}
+                className="mb-4 text-lime-600"
+              />
 
               <h3 className="font-bold text-gray-900">
                 Password Requirements
@@ -319,7 +339,10 @@ export default function ChangePasswordPage() {
                     /[^A-Za-z0-9]/.test(newPassword),
                   ],
                 ].map(([label, valid]) => (
-                  <li key={String(label)} className="flex items-center gap-2">
+                  <li
+                    key={String(label)}
+                    className="flex items-center gap-2"
+                  >
                     <CheckCircle2
                       size={15}
                       className={
@@ -338,10 +361,12 @@ export default function ChangePasswordPage() {
                   size={20}
                   className="mt-0.5 shrink-0 text-lime-700"
                 />
+
                 <div>
                   <h3 className="text-sm font-bold text-gray-900">
                     Security Tip
                   </h3>
+
                   <p className="mt-1 text-xs leading-5 text-gray-600">
                     Never share your password. Avoid using the same
                     password across multiple websites.
