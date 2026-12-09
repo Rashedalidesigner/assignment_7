@@ -4,6 +4,12 @@ export const userLogin = (payload: { email: string; password: string }) => {
   return apiClient("/auth/login", { method: "POST", body: payload });
 };
 
+export const getMyComplaints = () =>
+  apiClient("/complaint/my-complaints", {
+    method: "GET",
+    credentials: "include",
+  });
+
 export const userRegister = (payload: {
   name: string;
   email: string;

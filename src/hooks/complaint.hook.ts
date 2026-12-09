@@ -2,6 +2,7 @@ import {
   createComplaint,
   deleteComplaint,
   getComplaints,
+  getMyComplaints,
   updateComplaint,
 } from "@/api";
 
@@ -17,6 +18,14 @@ export const useComplaints = () => {
     queryFn: getComplaints,
   });
 };
+
+export const useMyComplaints = () =>
+  useQuery({
+    queryKey: ["my-complaints"],
+    queryFn: getMyComplaints,
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
 
 // Create Complaint
 export const useCreateComplaint = () => {
