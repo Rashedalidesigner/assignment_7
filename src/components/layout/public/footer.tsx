@@ -43,10 +43,8 @@ export default function Footer() {
       <div className="pointer-events-none absolute -bottom-40 -left-40 h-96 w-96 rounded-full bg-white/3 blur-3xl" />
 
       <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
-
         {/* Main Footer */}
         <div className="grid grid-cols-1 gap-12 py-16 sm:grid-cols-2 lg:grid-cols-4 lg:gap-10">
-
           {/* Brand */}
           <div className="lg:col-span-1">
             <Link href="/" className="group inline-flex items-center gap-3">
@@ -55,9 +53,7 @@ export default function Footer() {
               </div>
 
               <div>
-                <h2 className="text-xl font-bold tracking-tight">
-                  CityCare
-                </h2>
+                <h2 className="text-xl font-bold tracking-tight">CityCare</h2>
                 <p className="text-[10px] tracking-wider text-gray-500">
                   CITY COMPLAINT MANAGEMENT
                 </p>
@@ -65,9 +61,9 @@ export default function Footer() {
             </Link>
 
             <p className="mt-6 max-w-xs text-sm leading-7 text-gray-400">
-              Making cities better through transparency, accountability,
-              and citizen engagement. Your voice matters, and we're here
-              to make it heard.
+              Making cities better through transparency, accountability, and
+              citizen engagement. Your voice matters, and we're here to make it
+              heard.
             </p>
 
             {/* Social Links */}
@@ -187,9 +183,8 @@ export default function Footer() {
 
         {/* Bottom Footer */}
         <div className="flex flex-col gap-5 border-t border-white/10 py-7 sm:flex-row sm:items-center sm:justify-between">
-
           <p className="text-center text-xs text-gray-500 sm:text-left">
-            © {new Date().getFullYear()} CityCare. All rights reserved.
+            © 2026 CityCare. All rights reserved.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-6">
