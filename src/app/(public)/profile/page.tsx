@@ -446,7 +446,13 @@ export default function CitizenProfilePage() {
     citizen.image;
 
   const citizenName = citizen.name || "Citizen";
+console.log("Current citizen:", citizen);
 
+console.log("Profile image fields:", {
+  profileImage: citizen?.profileImage,
+  profilePhoto: citizen?.profilePhoto,
+  image: citizen?.image,
+});
   const initials = citizenName
     .split(" ")
     .filter(Boolean)
