@@ -34,7 +34,7 @@ import {
   useUpdateUserProfile,
   useUploadProfileImage,
 } from "@/hooks";
-import { useComplaints } from "@/hooks/complaint.hook";
+import { useMyComplaints } from "@/hooks/complaint.hook";
 
 // ========================================
 // TYPES
@@ -172,7 +172,7 @@ export default function CitizenProfilePage() {
     isLoading: complaintsLoading,
     isError: complaintsIsError,
     refetch: refetchComplaints,
-  } = useComplaints();
+  } = useMyComplaints();
 
   const updateProfile = useUpdateUserProfile();
   const uploadImage = useUploadProfileImage();
