@@ -18,7 +18,7 @@ export default function HeroSection() {
       <div className="pointer-events-none absolute -right-40 top-10 h-96 w-96 rounded-full bg-gray-100 blur-3xl" />
       <div className="pointer-events-none absolute -left-40 bottom-0 h-80 w-80 rounded-full bg-gray-100 blur-3xl" />
 
-      <div className="relative mx-auto grid min-h-[680px] max-w-7xl items-center gap-16 px-6 py-20 lg:grid-cols-2 lg:py-24">
+      <div className="relative mx-auto grid min-h-170 max-w-7xl items-center gap-16 px-6 py-20 lg:grid-cols-2 lg:py-24">
 
         {/* Left Content */}
         <div className="animate-[fadeUp_0.8s_ease-out]">
@@ -85,7 +85,7 @@ export default function HeroSection() {
           {/* Background Shape */}
           <div className="absolute inset-5 rounded-full bg-gray-100 blur-3xl" />
 
-          <div className="relative rounded-2xl border border-gray-200 bg-white p-6 shadow-xl shadow-black/[0.06] sm:p-8">
+          <div className="relative rounded-2xl border border-gray-200 bg-white p-6 shadow-xl shadow-black/6 sm:p-8">
 
             {/* Dashboard Header */}
             <div className="flex items-center justify-between border-b border-gray-100 pb-6">
