@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 import {
   ArrowRight,
@@ -87,10 +86,10 @@ export default function ServicesPage() {
           </p>
 
           <Link
-            href="/complaints/create"
+            href="/complaints"
             className="mt-9 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-7 py-4 font-semibold text-white transition hover:bg-blue-700"
           >
-            Submit a Complaint
+            View Complaints
             <ArrowRight size={18} />
           </Link>
         </div>
@@ -138,10 +137,10 @@ export default function ServicesPage() {
                   </p>
 
                   <Link
-                    href="/complaints/create"
+                    href="/complaints"
                     className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
                   >
-                    Report an Issue
+                    View Complaints
                     <ArrowRight
                       size={16}
                       className="transition-transform group-hover:translate-x-1"
@@ -168,10 +167,10 @@ export default function ServicesPage() {
             </p>
 
             <Link
-              href="/complaints/create"
+              href="/complaints"
               className="mt-7 inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3.5 font-semibold text-blue-700 transition hover:bg-blue-50"
             >
-              Submit a Complaint
+              View Complaints
               <ArrowRight size={18} />
             </Link>
           </div>
