@@ -1,83 +1,117 @@
-"use client"
 
-import * as React from "react"
-import { Toast as ToastPrimitive } from "@base-ui/react/toast"
-import { cn } from "cn"
+"use client";
 
-import { Button } from "@/components/ui/button"
-import { XIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+import * as React from "react";
+import { Toast as ToastPrimitive } from "@base-ui/react/toast";
+import { cn } from "@/lib/utils";
 
-const toast = ToastPrimitive.createToastManager()
+import { Button } from "@/components/ui/button";
+import {
+  XIcon,
+  CircleCheckIcon,
+  InfoIcon,
+  TriangleAlertIcon,
+  OctagonXIcon,
+  Loader2Icon,
+} from "lucide-react";
+
+const toast = ToastPrimitive.createToastManager();
 
 function ToastProvider({ ...props }: ToastPrimitive.Provider.Props) {
-  return <ToastPrimitive.Provider {...props} />
+  return <ToastPrimitive.Provider {...props} />;
 }
 
 function ToastPortal({ ...props }: ToastPrimitive.Portal.Props) {
-  return <ToastPrimitive.Portal data-slot="toast-portal" {...props} />
+  return <ToastPrimitive.Portal {...props} />;
 }
 
-function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
+function ToastViewport({
+  className,
+  ...props
+}: ToastPrimitive.Viewport.Props) {
   return (
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
       className={cn(
-        "pointer-events-none fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
+        "pointer-events-none fixed inset-x-4 bottom-5 z-100 mx-auto w-auto max-w-md outline-none sm:right-5 sm:left-auto sm:mx-0 sm:w-full",
         className
       )}
       {...props}
     />
-  )
+  );
 }
 
-function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
+const toastStyles: Record<string, string> = {
+  success:
+    "border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-green-50 dark:border-emerald-900 dark:from-emerald-950 dark:via-slate-950 dark:to-green-950",
+
+  error:
+    "border-rose-200 bg-gradient-to-r from-rose-50 via-white to-red-50 dark:border-rose-900 dark:from-rose-950 dark:via-slate-950 dark:to-red-950",
+
+  warning:
+    "border-amber-200 bg-gradient-to-r from-amber-50 via-white to-yellow-50 dark:border-amber-900 dark:from-amber-950 dark:via-slate-950 dark:to-yellow-950",
+
+  info:
+    "border-blue-200 bg-gradient-to-r from-blue-50 via-white to-cyan-50 dark:border-blue-900 dark:from-blue-950 dark:via-slate-950 dark:to-cyan-950",
+
+  loading:
+    "border-violet-200 bg-gradient-to-r from-violet-50 via-white to-purple-50 dark:border-violet-900 dark:from-violet-950 dark:via-slate-950 dark:to-purple-950",
+};
+
+function Toast({
+  className,
+  ...props
+}: ToastPrimitive.Root.Props) {
+  const type = String(props.toast?.type ?? "info");
+
   return (
     <ToastPrimitive.Root
       data-slot="toast"
       className={cn(
-        "group/toast pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full origin-bottom rounded-md border bg-popover text-popover-foreground shadow-lg will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        "[--gap:0.75rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--offset-y:calc(var(--toast-offset-y)*-1+calc(var(--toast-index)*var(--gap)*-1)+var(--toast-swipe-movement-y))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.1)))] [--shrink:calc(1-var(--scale))]",
-        "h-(--height) transform-[translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--toast-index)*var(--peek))-(var(--shrink)*var(--height))))_scale(var(--scale))] [transition:transform_500ms_cubic-bezier(0.22,1,0.36,1),opacity_500ms,height_150ms]",
-        "after:absolute after:top-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-['']",
-        "data-expanded:h-(--toast-height) data-expanded:transform-[translateX(var(--toast-swipe-movement-x))_translateY(var(--offset-y))]",
-        "data-limited:opacity-0 data-starting-style:transform-[translateY(150%)]",
-        "[&[data-ending-style]:not([data-limited]):not([data-swipe-direction])]:transform-[translateY(150%)]",
-        "data-ending-style:data-[swipe-direction=down]:transform-[translateY(calc(var(--toast-swipe-movement-y)+150%))]",
-        "data-ending-style:data-[swipe-direction=left]:transform-[translateX(calc(var(--toast-swipe-movement-x)-150%))_translateY(var(--offset-y))]",
-        "data-ending-style:data-[swipe-direction=right]:transform-[translateX(calc(var(--toast-swipe-movement-x)+150%))_translateY(var(--offset-y))]",
-          "data-ending-style:data-[swipe-direction=up]:transform-[translateY(calc(var(--toast-swipe-movement-y)-150%))]",
-        "data-expanded:data-ending-style:data-[swipe-direction=down]:transform-[translateY(calc(var(--toast-swipe-movement-y)+150%))]",
-        "data-expanded:data-ending-style:data-[swipe-direction=left]:transform-[translateX(calc(var(--toast-swipe-movement-x)-150%))_translateY(var(--offset-y))]",
-        "data-expanded:data-ending-style:data-[swipe-direction=right]:transform-[translateX(calc(var(--toast-swipe-movement-x)+150%))_translateY(var(--offset-y))]",
-        "data-expanded:data-ending-style:data-[swipe-direction=up]:transform-[translateY(calc(var(--toast-swipe-movement-y)-150%))]",
+        "group/toast pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full overflow-hidden rounded-2xl border shadow-xl shadow-slate-900/10 backdrop-blur-xl outline-none",
+        "origin-bottom transform-[translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--toast-index)*0.75rem)))]",
+        "transition-[transform,opacity,height] duration-300 ease-out",
+        "data-starting-style:translate-y-10 data-starting-style:opacity-0",
+        "data-ending-style:translate-y-10 data-ending-style:opacity-0",
+        "data-expanded:translate-y-0",
+        toastStyles[type] ?? toastStyles.info,
         className
       )}
       {...props}
     />
-  )
+  );
 }
 
-function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
+function ToastContent({
+  className,
+  ...props
+}: ToastPrimitive.Content.Props) {
   return (
     <ToastPrimitive.Content
       data-slot="toast-content"
       className={cn(
-        "flex h-full items-center gap-3 overflow-hidden p-4 transition-opacity duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] data-behind:opacity-0 data-expanded:opacity-100",
+        "flex min-h-22.5 items-center gap-3 p-4 sm:p-5",
         className
       )}
       {...props}
     />
-  )
+  );
 }
 
-function ToastTitle({ className, ...props }: ToastPrimitive.Title.Props) {
+function ToastTitle({
+  className,
+  ...props
+}: ToastPrimitive.Title.Props) {
   return (
     <ToastPrimitive.Title
       data-slot="toast-title"
-      className={cn("text-sm font-medium", className)}
+      className={cn(
+        "text-sm font-bold tracking-tight text-slate-900 dark:text-white",
+        className
+      )}
       {...props}
     />
-  )
+  );
 }
 
 function ToastDescription({
@@ -87,10 +121,13 @@ function ToastDescription({
   return (
     <ToastPrimitive.Description
       data-slot="toast-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn(
+        "text-xs leading-relaxed text-slate-600 dark:text-slate-300",
+        className
+      )}
       {...props}
     />
-  )
+  );
 }
 
 function ToastAction({
@@ -105,7 +142,7 @@ function ToastAction({
       className={cn("shrink-0", className)}
       {...props}
     />
-  )
+  );
 }
 
 function ToastClose({
@@ -117,84 +154,73 @@ function ToastClose({
   return (
     <ToastPrimitive.Close
       data-slot="toast-close"
-      aria-label="Close toast"
+      aria-label="Close notification"
       render={render}
       className={cn(
-        "relative shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-[''] hover:text-foreground",
+        "relative shrink-0 rounded-full text-slate-500 transition hover:bg-black/5 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white",
         className
       )}
       {...props}
     >
-      {children ?? (
-        <XIcon aria-hidden="true" />
-      )}
+      {children ?? <XIcon size={16} />}
     </ToastPrimitive.Close>
-  )
+  );
 }
 
+const iconStyles: Record<string, string> = {
+  success: "bg-emerald-500 text-white shadow-emerald-500/30",
+  error: "bg-rose-500 text-white shadow-rose-500/30",
+  warning: "bg-amber-500 text-white shadow-amber-500/30",
+  info: "bg-blue-500 text-white shadow-blue-500/30",
+  loading: "bg-violet-500 text-white shadow-violet-500/30",
+};
+
 function ToastIcon({ type }: { type: string | undefined }) {
-  let icon: React.ReactNode = null
+  const icons: Record<string, React.ReactNode> = {
+    success: <CircleCheckIcon size={21} />,
+    error: <OctagonXIcon size={21} />,
+    warning: <TriangleAlertIcon size={21} />,
+    info: <InfoIcon size={21} />,
+    loading: <Loader2Icon size={21} className="animate-spin" />,
+  };
 
-  if (type === "success") {
-    icon = (
-      <CircleCheckIcon aria-hidden="true" />
-    )
-  }
-
-  if (type === "info") {
-    icon = (
-      <InfoIcon aria-hidden="true" />
-    )
-  }
-
-  if (type === "warning") {
-    icon = (
-      <TriangleAlertIcon aria-hidden="true" />
-    )
-  }
-
-  if (type === "error") {
-    icon = (
-      <OctagonXIcon className="text-destructive" aria-hidden="true" />
-    )
-  }
-
-  if (type === "loading") {
-    icon = (
-      <Loader2Icon className="animate-spin" aria-hidden="true" />
-    )
-  }
-
-  if (!icon) {
-    return null
-  }
+  if (!type || !icons[type]) return null;
 
   return (
-    <span
+    <div
       data-slot="toast-icon"
-      className="shrink-0 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
+      className={cn(
+        "flex size-11 shrink-0 items-center justify-center rounded-xl shadow-lg",
+        iconStyles[type]
+      )}
     >
-      {icon}
-    </span>
-  )
+      {icons[type]}
+    </div>
+  );
 }
 
 function ToastList() {
-  const { toasts } = ToastPrimitive.useToastManager()
+  const { toasts } = ToastPrimitive.useToastManager();
 
-  return toasts.map((toastItem) => (
-    <Toast key={toastItem.id} toast={toastItem}>
-      <ToastContent>
-        <ToastIcon type={toastItem.type} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <ToastTitle />
-          <ToastDescription />
-        </div>
-        <ToastAction />
-        <ToastClose />
-      </ToastContent>
-    </Toast>
-  ))
+  return (
+    <>
+      {toasts.map((toastItem) => (
+        <Toast key={toastItem.id} toast={toastItem}>
+          <ToastContent>
+            <ToastIcon type={toastItem.type} />
+
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <ToastTitle />
+              <ToastDescription />
+            </div>
+
+            <ToastAction />
+            <ToastClose />
+          </ToastContent>
+        </Toast>
+      ))}
+    </>
+  );
 }
 
 function Toaster({
@@ -205,17 +231,18 @@ function Toaster({
   return (
     <ToastProvider toastManager={toastManager} {...props}>
       {children}
+
       <ToastPortal>
         <ToastViewport>
           <ToastList />
         </ToastViewport>
       </ToastPortal>
     </ToastProvider>
-  )
+  );
 }
 
-const createToastManager = ToastPrimitive.createToastManager
-const useToastManager = ToastPrimitive.useToastManager
+const createToastManager = ToastPrimitive.createToastManager;
+const useToastManager = ToastPrimitive.useToastManager;
 
 export {
   Toaster,
@@ -231,4 +258,4 @@ export {
   createToastManager,
   toast,
   useToastManager,
-}
+};
