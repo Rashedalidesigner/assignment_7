@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -9,12 +9,12 @@ import {
   Loader2,
   MapPin,
   Send,
-  Upload,
   X,
 } from "lucide-react";
 
 import { useLocations } from "@/hooks/location.hook";
 import { useCreateComplaint } from "@/hooks/complaint.hook";
+import { getErrorMessage } from "@/util/showError";
 
 type Priority = "LOW" | "NORMAL" | "HIGH" | "URGENT";
 
@@ -43,43 +43,66 @@ export default function ComplaintsForm({
   const [locationError, setLocationError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [formError, setFormError] = useState("");
+  const [isGettingLocation, setIsGettingLocation] = useState(false);
 
   const {
     data: locationResponse,
     isLoading: locationsLoading,
     isError: locationsError,
+    refetch: refetchLocations,
   } = useLocations();
 
   const createMutation = useCreateComplaint();
 
-  // Adjust this according to your API response structure.
+  // Supports wrapped and unwrapped API responses.
   const zones: Zone[] = locationResponse?.data ?? [];
 
   // Clean up image preview URL.
   useEffect(() => {
+    if (!preview) return;
+
     return () => {
-      if (preview) URL.revokeObjectURL(preview);
+      URL.revokeObjectURL(preview);
     };
   }, [preview]);
 
   // Get current GPS location.
   const getCurrentLocation = () => {
     setLocationError("");
+    setFormError("");
 
     if (!navigator.geolocation) {
-      setLocationError("Geolocation is not supported by your browser.");
+      setLocationError(
+        "Geolocation is not supported by your browser."
+      );
       return;
     }
+
+    setIsGettingLocation(true);
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setLatitude(position.coords.latitude);
         setLongitude(position.coords.longitude);
+        setIsGettingLocation(false);
       },
-      () => {
-        setLocationError(
-          "Unable to get your location. Please allow location permission."
-        );
+      (error) => {
+        let message =
+          "Unable to get your location. Please allow location permission.";
+
+        if (error.code === error.PERMISSION_DENIED) {
+          message =
+            "Location permission denied. Please allow location access in your browser.";
+        } else if (error.code === error.TIMEOUT) {
+          message =
+            "Location request timed out. Please try again.";
+        } else if (error.code === error.POSITION_UNAVAILABLE) {
+          message =
+            "Your current location is unavailable. Please try again.";
+        }
+
+        setLocationError(message);
+        setIsGettingLocation(false);
       },
       {
         enableHighAccuracy: true,
@@ -91,7 +114,7 @@ export default function ComplaintsForm({
 
   // Handle image selection.
   const handleFileChange = (
-    event: React.ChangeEvent<HTMLInputElement>
+    event: ChangeEvent<HTMLInputElement>
   ) => {
     const selectedFile = event.target.files?.[0];
 
@@ -107,7 +130,9 @@ export default function ComplaintsForm({
     ];
 
     if (!allowedTypes.includes(selectedFile.type)) {
-      setFormError("Only JPG, PNG and WEBP images are allowed.");
+      setFormError(
+        "Only JPG, PNG and WEBP images are allowed."
+      );
       event.target.value = "";
       return;
     }
@@ -122,14 +147,28 @@ export default function ComplaintsForm({
     setPreview(URL.createObjectURL(selectedFile));
   };
 
+  // Remove selected image.
   const removeImage = () => {
     setFile(null);
     setPreview("");
   };
 
+  // Reset form after successful submission.
+  const resetForm = () => {
+    setTitle("");
+    setDescription("");
+    setZoneId("");
+    setPriority("NORMAL");
+    setFile(null);
+    setPreview("");
+    setLatitude(null);
+    setLongitude(null);
+    setLocationError("");
+  };
+
   // Submit complaint.
   const handleSubmit = async (
-    event: React.FormEvent<HTMLFormElement>
+    event: FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
 
@@ -167,22 +206,23 @@ export default function ComplaintsForm({
         file,
       });
 
-      setSuccessMessage("Your complaint has been submitted successfully.");
+      setSuccessMessage(
+        "Your complaint has been submitted successfully."
+      );
 
-      setTitle("");
-      setDescription("");
-      setZoneId("");
-      setPriority("NORMAL");
-      setFile(null);
-      setPreview("");
-      setLatitude(null);
-      setLongitude(null);
+      resetForm();
 
-    } catch (error: any) {
+      // Scroll to success message.
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
+    } catch (error: unknown) {
       setFormError(
-        error?.data?.message ||
-        error?.message ||
-        "Failed to submit complaint. Please try again."
+        getErrorMessage(
+          error,
+          "Failed to submit complaint. Please try again."
+        )
       );
     }
   };
@@ -190,7 +230,7 @@ export default function ComplaintsForm({
   return (
     <div
       id="complaint-form"
-      className="w-full max-w-3xl mx-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8"
+      className="mx-auto w-full max-w-3xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8"
     >
       {/* Header */}
       <div className="mb-7 flex items-start justify-between gap-4">
@@ -220,24 +260,38 @@ export default function ComplaintsForm({
         )}
       </div>
 
-      {/* Success */}
+      {/* Success Message */}
       {successMessage && (
-        <div className="mb-5 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
-          <CheckCircle2 size={20} />
-          {successMessage}
+        <div
+          role="status"
+          className="mb-5 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700"
+        >
+          <CheckCircle2
+            size={20}
+            className="shrink-0"
+          />
+
+          <span>{successMessage}</span>
         </div>
       )}
 
-      {/* Error */}
+      {/* Error Message */}
       {formError && (
-        <div className="mb-5 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <AlertCircle size={20} />
-          {formError}
+        <div
+          role="alert"
+          className="mb-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          <AlertCircle
+            size={20}
+            className="mt-0.5 shrink-0"
+          />
+
+          <span>{formError}</span>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Complaint title */}
+        {/* Complaint Title */}
         <div>
           <label className="mb-2 block text-sm font-semibold text-gray-700">
             Complaint Title *
@@ -246,7 +300,10 @@ export default function ComplaintsForm({
           <input
             type="text"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setFormError("");
+            }}
             placeholder="e.g. Broken road near my home"
             maxLength={150}
             required
@@ -262,7 +319,10 @@ export default function ComplaintsForm({
 
           <textarea
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              setFormError("");
+            }}
             placeholder="Describe the problem in detail..."
             rows={5}
             required
@@ -272,13 +332,28 @@ export default function ComplaintsForm({
 
         {/* Zone */}
         <div>
-          <label className="mb-2 block text-sm font-semibold text-gray-700">
-            Select Your Zone *
-          </label>
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <label className="block text-sm font-semibold text-gray-700">
+              Select Your Zone *
+            </label>
+
+            {locationsError && (
+              <button
+                type="button"
+                onClick={() => refetchLocations()}
+                className="text-xs font-semibold text-blue-600 hover:underline"
+              >
+                Retry
+              </button>
+            )}
+          </div>
 
           <select
             value={zoneId}
-            onChange={(e) => setZoneId(e.target.value)}
+            onChange={(e) => {
+              setZoneId(e.target.value);
+              setFormError("");
+            }}
             disabled={locationsLoading || locationsError}
             required
             className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100"
@@ -287,8 +362,8 @@ export default function ComplaintsForm({
               {locationsLoading
                 ? "Loading zones..."
                 : locationsError
-                ? "Unable to load zones"
-                : "Select your zone"}
+                  ? "Unable to load zones"
+                  : "Select your zone"}
             </option>
 
             {zones.map((zone) => (
@@ -300,7 +375,7 @@ export default function ComplaintsForm({
 
           {locationsError && (
             <p className="mt-2 text-sm text-red-600">
-              Failed to load zones. Please refresh the page.
+              Failed to load zones. Please retry.
             </p>
           )}
         </div>
@@ -354,21 +429,40 @@ export default function ComplaintsForm({
               <button
                 type="button"
                 onClick={getCurrentLocation}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+                disabled={isGettingLocation}
+                className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {latitude !== null ? "Update Location" : "Get Location"}
+                {isGettingLocation ? (
+                  <>
+                    <Loader2
+                      size={15}
+                      className="animate-spin"
+                    />
+                    Getting Location...
+                  </>
+                ) : (
+                  <>
+                    <MapPin size={15} />
+                    {latitude !== null
+                      ? "Update Location"
+                      : "Get Location"}
+                  </>
+                )}
               </button>
             </div>
 
             {locationError && (
-              <p className="mt-3 text-sm text-red-600">
+              <p
+                role="alert"
+                className="mt-3 text-sm text-red-600"
+              >
                 {locationError}
               </p>
             )}
           </div>
         </div>
 
-        {/* Image upload */}
+        {/* Image Upload */}
         <div>
           <label className="mb-2 block text-sm font-semibold text-gray-700">
             Complaint Image *
@@ -419,15 +513,23 @@ export default function ComplaintsForm({
           )}
         </div>
 
-        {/* Submit */}
+        {/* Submit Button */}
         <button
           type="submit"
-          disabled={createMutation.isPending || locationsLoading}
+          disabled={
+            createMutation.isPending ||
+            locationsLoading ||
+            locationsError ||
+            isGettingLocation
+          }
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {createMutation.isPending ? (
             <>
-              <Loader2 size={18} className="animate-spin" />
+              <Loader2
+                size={18}
+                className="animate-spin"
+              />
               Submitting Complaint...
             </>
           ) : (

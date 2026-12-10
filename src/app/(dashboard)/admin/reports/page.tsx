@@ -2,6 +2,7 @@
 "use client";
 
 import { useMemo } from "react";
+
 import {
   AlertCircle,
   CheckCircle2,
@@ -15,39 +16,145 @@ import {
   BarChart3,
 } from "lucide-react";
 
-import {
-  useGetAllUsers,
-} from "@/hooks";
+import { useGetAllUsers } from "@/hooks";
 import { Chart } from "@/components/ui/chart";
 import { useComplaints } from "@/hooks/complaint.hook";
 import { useDepartments } from "@/hooks/department.hook";
 import { useAssignments } from "@/hooks/assignment.hook";
 
-// Extract array from common API response formats
-function getArray(response: any): any[] {
-  if (Array.isArray(response)) return response;
-  if (Array.isArray(response?.data?.data)) return response.data.data;
-  if (Array.isArray(response?.data)) return response.data;
-  if (Array.isArray(response?.data?.result)) return response.data.result;
-  if (Array.isArray(response?.result)) return response.result;
+import { getErrorMessage } from "@/util/showError"; 
+
+// Types
+type DataRecord = Record<string, unknown>;
+
+type Complaint = DataRecord & {
+  id?: string;
+  title?: string;
+  status?: string;
+  createdAt?: string;
+};
+
+type Department = DataRecord & {
+  id?: string;
+  name?: string;
+};
+
+type StatItem = {
+  title: string;
+  value: number;
+  icon: React.ElementType;
+  style: string;
+};
+
+// Safe type guards
+function isRecord(value: unknown): value is DataRecord {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  );
+}
+
+function getText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return String(value);
+  return "";
+}
+
+function getNestedRecord(
+  value: unknown,
+  key: string
+): DataRecord | null {
+  if (!isRecord(value)) return null;
+
+  const nested = value[key];
+
+  return isRecord(nested) ? nested : null;
+}
+
+function getNestedText(
+  value: unknown,
+  key: string
+): string {
+  const nested = getNestedRecord(value, key);
+  return getText(nested?.name);
+}
+
+// Extract arrays from common API response formats
+function getArray(response: unknown): DataRecord[] {
+  if (Array.isArray(response)) {
+    return response.filter(isRecord);
+  }
+
+  if (!isRecord(response)) return [];
+
+  const data = response.data;
+
+  if (Array.isArray(data)) {
+    return data.filter(isRecord);
+  }
+
+  if (isRecord(data)) {
+    const candidates = [
+      data.data,
+      data.result,
+      data.results,
+      data.users,
+      data.complaints,
+      data.departments,
+      data.assignments,
+    ];
+
+    for (const candidate of candidates) {
+      if (Array.isArray(candidate)) {
+        return candidate.filter(isRecord);
+      }
+    }
+  }
+
+  const candidates = [
+    response.result,
+    response.results,
+    response.users,
+    response.complaints,
+    response.departments,
+    response.assignments,
+  ];
+
+  for (const candidate of candidates) {
+    if (Array.isArray(candidate)) {
+      return candidate.filter(isRecord);
+    }
+  }
+
   return [];
 }
 
-function getStatus(status?: string) {
-  return (status || "").toUpperCase().replaceAll(" ", "_");
+function getStatus(status: unknown): string {
+  return getText(status)
+    .toUpperCase()
+    .replaceAll(" ", "_");
 }
 
-function formatDate(date?: string) {
-  if (!date) return "N/A";
+function formatDate(date: unknown): string {
+  const value = getText(date);
 
-  return new Date(date).toLocaleDateString("en-GB", {
+  if (!value) return "N/A";
+
+  const parsedDate = new Date(value);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "N/A";
+  }
+
+  return parsedDate.toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
 }
 
-function getComplaintStatus(status?: string) {
+function getComplaintStatus(status: unknown): string {
   const value = getStatus(status);
 
   if (["RESOLVED", "COMPLETED"].includes(value)) {
@@ -55,23 +162,27 @@ function getComplaintStatus(status?: string) {
   }
 
   if (
-    ["IN_PROGRESS", "ASSIGNED", "UNDER_INVESTIGATION"].includes(value)
+    ["IN_PROGRESS", "ASSIGNED", "UNDER_INVESTIGATION"].includes(
+      value
+    )
   ) {
     return "In Progress";
   }
 
-  if (
-    ["CANCELLED", "REJECTED", "CLOSED"].includes(value)
-  ) {
+  if (["CANCELLED", "REJECTED", "CLOSED"].includes(value)) {
     return "Closed";
   }
 
   return "Pending";
 }
 
-function escapeCSV(value: any) {
+function escapeCSV(value: unknown): string {
   const text = String(value ?? "");
   return `"${text.replaceAll('"', '""')}"`;
+}
+
+function getDepartmentId(department: Department): string {
+  return getText(department.id);
 }
 
 export default function ReportsPage() {
@@ -79,6 +190,7 @@ export default function ReportsPage() {
     data: complaintResponse,
     isLoading: complaintsLoading,
     isError: complaintsError,
+    error: complaintsErrorData,
     refetch: refetchComplaints,
     isFetching: complaintsFetching,
   } = useComplaints();
@@ -87,28 +199,38 @@ export default function ReportsPage() {
     data: userResponse,
     isLoading: usersLoading,
     isError: usersError,
+    error: usersErrorData,
     refetch: refetchUsers,
+    isFetching: usersFetching,
   } = useGetAllUsers();
 
   const {
     data: departmentResponse,
     isLoading: departmentsLoading,
     isError: departmentsError,
+    error: departmentsErrorData,
     refetch: refetchDepartments,
+    isFetching: departmentsFetching,
   } = useDepartments();
 
   const {
     data: assignmentResponse,
     isLoading: assignmentsLoading,
     isError: assignmentsError,
+    error: assignmentsErrorData,
     refetch: refetchAssignments,
+    isFetching: assignmentsFetching,
   } = useAssignments();
 
-  const complaints = getArray(complaintResponse);
+  // API data
+  const complaints = getArray(complaintResponse) as Complaint[];
   const users = getArray(userResponse);
-  const departments = getArray(departmentResponse);
+  const departments = getArray(
+    departmentResponse
+  ) as Department[];
   const assignments = getArray(assignmentResponse);
 
+  // Loading and error states
   const isLoading =
     complaintsLoading ||
     usersLoading ||
@@ -121,7 +243,11 @@ export default function ReportsPage() {
     departmentsError ||
     assignmentsError;
 
-  const isFetching = complaintsFetching;
+  const isFetching =
+    complaintsFetching ||
+    usersFetching ||
+    departmentsFetching ||
+    assignmentsFetching;
 
   // Complaint status summary
   const statusSummary = useMemo(() => {
@@ -135,10 +261,15 @@ export default function ReportsPage() {
     complaints.forEach((complaint) => {
       const status = getComplaintStatus(complaint.status);
 
-      if (status === "Pending") summary.pending++;
-      else if (status === "In Progress") summary.inProgress++;
-      else if (status === "Resolved") summary.resolved++;
-      else summary.closed++;
+      if (status === "Pending") {
+        summary.pending++;
+      } else if (status === "In Progress") {
+        summary.inProgress++;
+      } else if (status === "Resolved") {
+        summary.resolved++;
+      } else {
+        summary.closed++;
+      }
     });
 
     return summary;
@@ -156,15 +287,35 @@ export default function ReportsPage() {
   // Department-wise complaint count
   const departmentReports = useMemo(() => {
     return departments.map((department) => {
-      const count = complaints.filter(
-        (complaint) =>
-          complaint.departmentId === department.id ||
-          complaint.department?.id === department.id
-      ).length;
+      const departmentId = getDepartmentId(department);
+
+      const count = complaints.filter((complaint) => {
+        const directDepartmentId = getText(
+          complaint.departmentId
+        );
+
+        const nestedDepartmentId = getText(
+          getNestedRecord(
+            complaint.department,
+            "department"
+          )?.id
+        );
+
+        const departmentRelation = getNestedRecord(
+          complaint,
+          "department"
+        );
+
+        return (
+          directDepartmentId === departmentId ||
+          getText(departmentRelation?.id) === departmentId ||
+          nestedDepartmentId === departmentId
+        );
+      }).length;
 
       return {
-        id: department.id,
-        name: department.name || "Unnamed Department",
+        id: departmentId,
+        name: getText(department.name) || "Unnamed Department",
         count,
       };
     });
@@ -213,14 +364,21 @@ export default function ReportsPage() {
   // Latest complaints
   const recentComplaints = useMemo(() => {
     return [...complaints]
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt || 0).getTime() -
-          new Date(a.createdAt || 0).getTime()
-      )
+      .sort((a, b) => {
+        const dateA = new Date(
+          getText(a.createdAt) || 0
+        ).getTime();
+
+        const dateB = new Date(
+          getText(b.createdAt) || 0
+        ).getTime();
+
+        return dateB - dateA;
+      })
       .slice(0, 8);
   }, [complaints]);
 
+  // Refresh all queries
   const handleRefresh = () => {
     refetchComplaints();
     refetchUsers();
@@ -228,52 +386,64 @@ export default function ReportsPage() {
     refetchAssignments();
   };
 
-  // Export complaint report as CSV
+  // Export CSV
   const handleExport = () => {
-    const headers = [
-      "Complaint ID",
-      "Title",
-      "Category",
-      "Department",
-      "Location",
-      "Status",
-      "Created At",
-    ];
+    try {
+      const headers = [
+        "Complaint ID",
+        "Title",
+        "Category",
+        "Department",
+        "Location",
+        "Status",
+        "Created At",
+      ];
 
-    const rows = complaints.map((complaint) => [
-      complaint.id,
-      complaint.title,
-      complaint.category?.name || complaint.categoryName,
-      complaint.department?.name || complaint.departmentName,
-      complaint.location?.name || complaint.locationName,
-      complaint.status,
-      formatDate(complaint.createdAt),
-    ]);
+      const rows = complaints.map((complaint) => [
+        complaint.id,
+        complaint.title,
+        getNestedText(complaint.category, "category") ||
+          getText(complaint.categoryName),
+        getNestedText(complaint.department, "department") ||
+          getText(complaint.departmentName),
+        getNestedText(complaint.location, "location") ||
+          getText(complaint.locationName),
+        complaint.status,
+        formatDate(complaint.createdAt),
+      ]);
 
-    const csvContent = [
-      headers.map(escapeCSV).join(","),
-      ...rows.map((row) => row.map(escapeCSV).join(",")),
-    ].join("\n");
+      const csvContent = [
+        headers.map(escapeCSV).join(","),
+        ...rows.map((row) => row.map(escapeCSV).join(",")),
+      ].join("\n");
 
-    const blob = new Blob(["\uFEFF" + csvContent], {
-      type: "text/csv;charset=utf-8;",
-    });
+      const blob = new Blob(["\uFEFF" + csvContent], {
+        type: "text/csv;charset=utf-8;",
+      });
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
 
-    link.href = url;
-    link.download = `citycare-complaint-report-${new Date()
-      .toISOString()
-      .slice(0, 10)}.csv`;
+      link.href = url;
+      link.download = `citycare-complaint-report-${new Date()
+        .toISOString()
+        .slice(0, 10)}.csv`;
 
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
 
-    URL.revokeObjectURL(url);
+      URL.revokeObjectURL(url);
+    } catch (error: unknown) {
+      console.error("CSV export error:", error);
+
+      alert(
+        getErrorMessage(error, "Failed to export complaint report.")
+      );
+    }
   };
 
+  // Loading UI
   if (isLoading) {
     return (
       <div className="flex min-h-100 items-center justify-center">
@@ -282,24 +452,97 @@ export default function ReportsPage() {
     );
   }
 
+  // Error UI
   if (hasError) {
+    const errorMessages = [
+      complaintsError && {
+        label: "Complaints",
+        message: getErrorMessage(
+          complaintsErrorData,
+          "Failed to load complaints."
+        ),
+      },
+      usersError && {
+        label: "Users",
+        message: getErrorMessage(
+          usersErrorData,
+          "Failed to load users."
+        ),
+      },
+      departmentsError && {
+        label: "Departments",
+        message: getErrorMessage(
+          departmentsErrorData,
+          "Failed to load departments."
+        ),
+      },
+      assignmentsError && {
+        label: "Assignments",
+        message: getErrorMessage(
+          assignmentsErrorData,
+          "Failed to load assignments."
+        ),
+      },
+    ].filter(
+      (
+        item
+      ): item is {
+        label: string;
+        message: string;
+      } => Boolean(item)
+    );
+
     return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-center">
-        <AlertCircle className="mx-auto h-8 w-8 text-red-500" />
-        <p className="mt-2 text-sm font-medium text-red-600">
-          Failed to load report data.
-        </p>
-        <button
-          onClick={handleRefresh}
-          className="mt-3 rounded-lg bg-gray-900 px-4 py-2 text-sm text-white"
-        >
-          Try Again
-        </button>
+      <div className="rounded-lg border border-red-200 bg-red-50 p-6">
+        <div className="text-center">
+          <AlertCircle className="mx-auto h-8 w-8 text-red-500" />
+
+          <h2 className="mt-2 font-semibold text-red-700">
+            Failed to load report data
+          </h2>
+
+          <p className="mt-1 text-sm text-red-600">
+            Some report information could not be loaded.
+          </p>
+        </div>
+
+        <div className="mx-auto mt-4 max-w-xl space-y-2">
+          {errorMessages.map((item) => (
+            <div
+              key={item.label}
+              className="rounded-md border border-red-200 bg-white p-3 text-sm"
+            >
+              <p className="font-semibold text-gray-800">
+                {item.label}
+              </p>
+              <p className="mt-1 text-red-600">
+                {item.message}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 flex justify-center">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={isFetching}
+            className="flex items-center gap-2 rounded-lg bg-gray-900 px-4 py-2 text-sm text-white disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${
+                isFetching ? "animate-spin" : ""
+              }`}
+            />
+            {isFetching ? "Retrying..." : "Try Again"}
+          </button>
+        </div>
       </div>
     );
   }
 
-  const stats = [
+  // Summary stats
+  const stats: StatItem[] = [
     {
       title: "Total Complaints",
       value: totalComplaints,
@@ -353,6 +596,7 @@ export default function ReportsPage() {
 
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={handleRefresh}
             disabled={isFetching}
             className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
@@ -366,6 +610,7 @@ export default function ReportsPage() {
           </button>
 
           <button
+            type="button"
             onClick={handleExport}
             className="flex items-center gap-2 rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-800"
           >
@@ -390,6 +635,7 @@ export default function ReportsPage() {
                   <p className="text-sm text-gray-500">
                     {stat.title}
                   </p>
+
                   <h2 className="mt-2 text-2xl font-bold text-gray-900">
                     {stat.value.toLocaleString()}
                   </h2>
@@ -411,6 +657,7 @@ export default function ReportsPage() {
             <h2 className="font-semibold text-gray-900">
               Complaint Resolution Rate
             </h2>
+
             <p className="mt-1 text-sm text-gray-500">
               Percentage of complaints successfully resolved.
             </p>
@@ -499,6 +746,7 @@ export default function ReportsPage() {
               <p className={`text-sm ${item.color}`}>
                 {item.label}
               </p>
+
               <h3 className={`mt-1 text-xl font-bold ${item.color}`}>
                 {item.value}
               </h3>
@@ -507,7 +755,7 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Department Table */}
+      {/* Department Performance */}
       <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
         <div className="border-b border-gray-200 px-4 py-3">
           <h2 className="font-semibold text-gray-900">
@@ -536,13 +784,15 @@ export default function ReportsPage() {
                       : 0;
 
                   return (
-                    <tr key={department.id}>
+                    <tr key={department.id || department.name}>
                       <td className="px-4 py-3 font-medium text-gray-800">
                         {department.name}
                       </td>
+
                       <td className="px-4 py-3 text-gray-600">
                         {department.count}
                       </td>
+
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <div className="h-2 w-24 overflow-hidden rounded-full bg-gray-100">
@@ -551,6 +801,7 @@ export default function ReportsPage() {
                               style={{ width: `${percentage}%` }}
                             />
                           </div>
+
                           <span className="text-xs text-gray-500">
                             {percentage}%
                           </span>
@@ -580,6 +831,7 @@ export default function ReportsPage() {
           <h2 className="font-semibold text-gray-900">
             Recent Complaints
           </h2>
+
           <p className="mt-1 text-xs text-gray-500">
             Latest 8 complaint records.
           </p>
@@ -598,8 +850,10 @@ export default function ReportsPage() {
 
             <tbody className="divide-y divide-gray-100">
               {recentComplaints.length > 0 ? (
-                recentComplaints.map((complaint) => {
-                  const status = getComplaintStatus(complaint.status);
+                recentComplaints.map((complaint, index) => {
+                  const status = getComplaintStatus(
+                    complaint.status
+                  );
 
                   const statusStyle =
                     status === "Resolved"
@@ -611,19 +865,29 @@ export default function ReportsPage() {
                           : "bg-yellow-50 text-yellow-700";
 
                   return (
-                    <tr key={complaint.id}>
+                    <tr
+                      key={
+                        getText(complaint.id) ||
+                        `${getText(complaint.title)}-${index}`
+                      }
+                    >
                       <td className="max-w-55 px-4 py-3">
                         <p className="truncate font-medium text-gray-800">
-                          {complaint.title || "Untitled Complaint"}
+                          {getText(complaint.title) ||
+                            "Untitled Complaint"}
                         </p>
+
                         <p className="mt-1 text-xs text-gray-400">
-                          {complaint.id}
+                          {getText(complaint.id) || "N/A"}
                         </p>
                       </td>
 
                       <td className="px-4 py-3 text-gray-600">
-                        {complaint.category?.name ||
-                          complaint.categoryName ||
+                        {getNestedText(
+                          complaint.category,
+                          "category"
+                        ) ||
+                          getText(complaint.categoryName) ||
                           "N/A"}
                       </td>
 

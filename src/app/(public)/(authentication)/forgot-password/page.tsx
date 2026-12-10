@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "@tanstack/react-form";
@@ -14,7 +15,7 @@ import {
 
 import { useForgotPassword } from "@/hooks";
 import { toast } from "@/components/ui/toast";
-
+import { getErrorMessage } from "@/util/showError"; 
 const forgotPasswordSchema = z.object({
   email: z
     .string()
@@ -27,6 +28,7 @@ type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
+  const submittingRef = useRef(false);
 
   const {
     mutateAsync: forgotPassword,
@@ -36,70 +38,68 @@ export default function ForgotPasswordPage() {
   const form = useForm({
     defaultValues: {
       email: "",
-    } as ForgotPasswordInput,
+    } satisfies ForgotPasswordInput,
+
+    validators: {
+      onSubmit: forgotPasswordSchema,
+    },
 
     onSubmit: async ({ value }) => {
-      const result = forgotPasswordSchema.safeParse(value);
+      if (submittingRef.current) return;
 
-      if (!result.success) {
-        toast.add({
-          title: "Validation Error",
-          description: result.error.issues[0]?.message,
-          type: "error",
-        });
-        return;
-      }
+      submittingRef.current = true;
 
       try {
-        const response = await forgotPassword({
-          email: result.data.email,
-        });
+        const result = forgotPasswordSchema.safeParse(value);
+
+        if (!result.success) {
+          toast.add({
+            title: "Validation Error",
+            description:
+              result.error.issues[0]?.message ||
+              "Please enter a valid email address.",
+            type: "error",
+          });
+          return;
+        }
+
+        const email = result.data.email.trim().toLowerCase();
+
+        await forgotPassword({ email });
 
         toast.add({
           title: "Success",
           description:
-            response?.message ||
             "Password reset verification code sent successfully.",
           type: "success",
         });
 
         router.push(
-          `/reset-password?email=${encodeURIComponent(result.data.email)}`
+          `/reset-password?email=${encodeURIComponent(email)}`,
         );
       } catch (error: unknown) {
         console.error("Forgot password failed:", error);
 
-        const apiError = error as {
-          data?: {
-            message?: string;
-            error?: string;
-          };
-          message?: string;
-          status?: number;
-        };
-
-        const errorMessage =
-          apiError.data?.message ||
-          apiError.data?.error ||
-          apiError.message ||
-          "Unable to process your request. Please try again.";
-
         toast.add({
           title: "Forgot Password Failed",
-          description: errorMessage,
+          description: getErrorMessage(
+            error,
+            "Unable to process your request. Please try again.",
+          ),
           type: "error",
         });
+      } finally {
+        submittingRef.current = false;
       }
     },
   });
 
   const inputClass =
-    "w-full rounded-lg border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm text-black outline-none transition placeholder:text-gray-400 focus:border-black focus:ring-2 focus:ring-black/5";
+    "w-full rounded-lg border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm text-black outline-none transition placeholder:text-gray-400 focus:border-black focus:ring-2 focus:ring-black/5 disabled:cursor-not-allowed disabled:bg-gray-50";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-10">
       <div className="w-full max-w-md">
-
         {/* Brand */}
         <div className="mb-8 text-center">
           <Link href="/" className="inline-flex items-center gap-3">
@@ -115,7 +115,6 @@ export default function ForgotPasswordPage() {
 
         {/* Card */}
         <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
-
           {/* Icon */}
           <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-xl bg-gray-100 text-black">
             <Mail size={25} />
@@ -151,6 +150,14 @@ export default function ForgotPasswordPage() {
                     ? undefined
                     : result.error.issues[0]?.message;
                 },
+                onBlur: ({ value }) => {
+                  const result =
+                    forgotPasswordSchema.shape.email.safeParse(value);
+
+                  return result.success
+                    ? undefined
+                    : result.error.issues[0]?.message;
+                },
               }}
             >
               {(field) => (
@@ -169,6 +176,7 @@ export default function ForgotPasswordPage() {
                       type="email"
                       placeholder="example@email.com"
                       autoComplete="email"
+                      disabled={isPending}
                       className={inputClass}
                       value={field.state.value}
                       onBlur={field.handleBlur}
@@ -180,7 +188,14 @@ export default function ForgotPasswordPage() {
 
                   {field.state.meta.errors.length > 0 && (
                     <p className="mt-1.5 text-xs text-red-500">
-                      {field.state.meta.errors.join(", ")}
+                      {field.state.meta.errors
+                        .map((error) =>
+                          typeof error === "string"
+                            ? error
+                            : error?.message,
+                        )
+                        .filter(Boolean)
+                        .join(", ")}
                     </p>
                   )}
                 </div>
@@ -188,20 +203,24 @@ export default function ForgotPasswordPage() {
             </form.Field>
 
             {/* Submit */}
-            <button
-              type="submit"
-              disabled={isPending}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-black px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isPending ? (
-                "Sending..."
-              ) : (
-                <>
-                  Send Reset Code
-                  <ArrowRight size={17} />
-                </>
+            <form.Subscribe selector={(state) => state.canSubmit}>
+              {(canSubmit) => (
+                <button
+                  type="submit"
+                  disabled={!canSubmit || isPending}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-black px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isPending ? (
+                    "Sending..."
+                  ) : (
+                    <>
+                      Send Reset Code
+                      <ArrowRight size={17} />
+                    </>
+                  )}
+                </button>
               )}
-            </button>
+            </form.Subscribe>
           </form>
 
           {/* Back to Login */}
@@ -216,7 +235,7 @@ export default function ForgotPasswordPage() {
 
         {/* Footer */}
         <p className="mt-6 text-center text-xs text-gray-400">
-          © 2026 CityCare. All rights reserved.
+          © {new Date().getFullYear()} CityCare. All rights reserved.
         </p>
       </div>
     </div>

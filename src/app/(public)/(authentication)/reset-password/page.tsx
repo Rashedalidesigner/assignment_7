@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "@tanstack/react-form";
@@ -17,16 +17,20 @@ import {
 import { Button } from "@/components/ui/button";
 import { useResetPassword } from "@/hooks";
 import { toast } from "@/components/ui/toast";
+import { getErrorMessage } from "@/util/showError"; 
 import {
-  ResetPasswordInput,
   resetPasswordSchema,
+} from "@/validation/auth/password";
+import type {
+  ResetPasswordInput,
 } from "@/validation/auth/password";
 
 function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Get email from URL
+  const submittingRef = useRef(false);
+
   const emailFromUrl = searchParams.get("email") || "";
 
   const { mutateAsync: resetPassword, isPending } =
@@ -38,7 +42,7 @@ function ResetPasswordForm() {
 
   const form = useForm({
     defaultValues: {
-      email: emailFromUrl,
+      email: emailFromUrl.trim().toLowerCase(),
       otp: "",
       password: "",
       confirmPassword: "",
@@ -49,11 +53,18 @@ function ResetPasswordForm() {
     },
 
     onSubmit: async ({ value }) => {
-      try {
-        const { confirmPassword, password, ...payload } = value;
+      if (submittingRef.current) return;
 
-        const response = await resetPassword({
-          ...payload,
+      submittingRef.current = true;
+
+      try {
+        const {
+          confirmPassword,
+          password,
+          ...payload
+        } = value;
+
+        await resetPassword({
           email: payload.email.trim().toLowerCase(),
           otp: payload.otp.trim(),
           newPassword: password,
@@ -62,35 +73,25 @@ function ResetPasswordForm() {
         toast.add({
           title: "Password Reset Successful",
           description:
-            response?.message ||
-            "Your password has been changed successfully.",
+            "Your password has been changed successfully. Please log in with your new password.",
           type: "success",
         });
 
-        // Redirect to homepage
-        router.replace("/");
+        router.replace("/login");
         router.refresh();
-
       } catch (error: unknown) {
         console.error("Reset password failed:", error);
 
-        const apiError = error as {
-          data?: {
-            message?: string;
-            error?: string;
-          };
-          message?: string;
-        };
-
         toast.add({
           title: "Password Reset Failed",
-          description:
-            apiError.data?.message ||
-            apiError.data?.error ||
-            apiError.message ||
+          description: getErrorMessage(
+            error,
             "Unable to reset password. Please try again.",
+          ),
           type: "error",
         });
+      } finally {
+        submittingRef.current = false;
       }
     },
   });
@@ -98,7 +99,6 @@ function ResetPasswordForm() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
       <div className="w-full max-w-md">
-
         {/* Header */}
         <div className="mb-8 text-center">
           <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-black text-white">
@@ -116,7 +116,6 @@ function ResetPasswordForm() {
 
         {/* Form */}
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -125,7 +124,6 @@ function ResetPasswordForm() {
             }}
             className="space-y-5"
           >
-
             {/* Email */}
             <form.Field name="email">
               {(field) => (
@@ -145,12 +143,16 @@ function ResetPasswordForm() {
                       placeholder="Enter your email"
                       value={field.state.value}
                       readOnly
+                      disabled={isPending}
                       className="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm text-slate-600 outline-none"
                     />
                   </div>
 
                   {field.state.meta.errors.map((error, index) => (
-                    <p key={index} className="mt-1 text-xs text-red-500">
+                    <p
+                      key={index}
+                      className="mt-1 text-xs text-red-500"
+                    >
                       {typeof error === "string"
                         ? error
                         : error?.message}
@@ -177,21 +179,26 @@ function ResetPasswordForm() {
                     <input
                       type="text"
                       inputMode="numeric"
+                      autoComplete="one-time-code"
                       maxLength={6}
                       placeholder="Enter 6 digit OTP"
                       value={field.state.value}
+                      disabled={isPending}
                       onBlur={field.handleBlur}
                       onChange={(e) =>
                         field.handleChange(
-                          e.target.value.replace(/\D/g, "").slice(0, 6)
+                          e.target.value.replace(/\D/g, "").slice(0, 6),
                         )
                       }
-                      className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-4 text-sm tracking-[0.3em] outline-none transition focus:border-black focus:ring-1 focus:ring-black"
+                      className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-4 text-sm tracking-[0.3em] outline-none transition focus:border-black focus:ring-1 focus:ring-black disabled:cursor-not-allowed disabled:bg-slate-50"
                     />
                   </div>
 
                   {field.state.meta.errors.map((error, index) => (
-                    <p key={index} className="mt-1 text-xs text-red-500">
+                    <p
+                      key={index}
+                      className="mt-1 text-xs text-red-500"
+                    >
                       {typeof error === "string"
                         ? error
                         : error?.message}
@@ -217,19 +224,27 @@ function ResetPasswordForm() {
 
                     <input
                       type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
                       placeholder="Enter new password"
                       value={field.state.value}
+                      disabled={isPending}
                       onBlur={field.handleBlur}
                       onChange={(e) =>
                         field.handleChange(e.target.value)
                       }
-                      className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-11 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black"
+                      className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-11 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black disabled:cursor-not-allowed disabled:bg-slate-50"
                     />
 
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-black"
+                      disabled={isPending}
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      onClick={() =>
+                        setShowPassword((previous) => !previous)
+                      }
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-black disabled:opacity-50"
                     >
                       {showPassword ? (
                         <EyeOff size={18} />
@@ -240,7 +255,10 @@ function ResetPasswordForm() {
                   </div>
 
                   {field.state.meta.errors.map((error, index) => (
-                    <p key={index} className="mt-1 text-xs text-red-500">
+                    <p
+                      key={index}
+                      className="mt-1 text-xs text-red-500"
+                    >
                       {typeof error === "string"
                         ? error
                         : error?.message}
@@ -268,21 +286,29 @@ function ResetPasswordForm() {
                       type={
                         showConfirmPassword ? "text" : "password"
                       }
+                      autoComplete="new-password"
                       placeholder="Confirm your password"
                       value={field.state.value}
+                      disabled={isPending}
                       onBlur={field.handleBlur}
                       onChange={(e) =>
                         field.handleChange(e.target.value)
                       }
-                      className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-11 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black"
+                      className="w-full rounded-lg border border-slate-200 py-3 pl-10 pr-11 text-sm outline-none transition focus:border-black focus:ring-1 focus:ring-black disabled:cursor-not-allowed disabled:bg-slate-50"
                     />
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setShowConfirmPassword(!showConfirmPassword)
+                      disabled={isPending}
+                      aria-label={
+                        showConfirmPassword
+                          ? "Hide confirm password"
+                          : "Show confirm password"
                       }
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-black"
+                      onClick={() =>
+                        setShowConfirmPassword((previous) => !previous)
+                      }
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-black disabled:opacity-50"
                     >
                       {showConfirmPassword ? (
                         <EyeOff size={18} />
@@ -293,7 +319,10 @@ function ResetPasswordForm() {
                   </div>
 
                   {field.state.meta.errors.map((error, index) => (
-                    <p key={index} className="mt-1 text-xs text-red-500">
+                    <p
+                      key={index}
+                      className="mt-1 text-xs text-red-500"
+                    >
                       {typeof error === "string"
                         ? error
                         : error?.message}
@@ -317,9 +346,9 @@ function ResetPasswordForm() {
                 </Button>
               )}
             </form.Subscribe>
-
           </form>
 
+          {/* Footer Link */}
           <div className="mt-6 border-t border-slate-100 pt-5">
             <Link
               href="/forgot-password"

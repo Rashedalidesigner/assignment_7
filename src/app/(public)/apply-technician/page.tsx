@@ -1,74 +1,92 @@
 
 "use client";
 
-import { useForm } from "@tanstack/react-form";
-import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
-  BriefcaseBusiness,
-  Mail,
-  Phone,
-  User,
-  MapPin,
-  Loader2,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+
+import {
+  AlertCircle,
   CheckCircle2,
-  Wrench,
-  Clock,
-  MapPinned,
+  ImagePlus,
+  Loader2,
+  MapPin,
+  Send,
+  X,
 } from "lucide-react";
-import Link from "next/link";
 
-import { toast } from "@/components/ui/toast";
-import { technicianApplicationSchema } from "@/validation/technician/technician";
-import { useTechnicianApplication } from "@/hooks/technician.hook";
 import { useLocations } from "@/hooks/location.hook";
+import { useCreateComplaint } from "@/hooks/complaint.hook";
+import { getErrorMessage } from "@/util/showError";
 
-const specializationOptions = [
-  "Electrical",
-  "Plumbing",
-  "Road Maintenance",
-  "Water Supply",
-  "Waste Management",
-  "Street Lighting",
-  "Drainage",
-  "Building Maintenance",
-  "Mechanical Maintenance",
-  "Other",
-];
+type Priority = "LOW" | "NORMAL" | "HIGH" | "URGENT";
 
-type FormValues = {
-  name: string;
-  email: string;
-  phone: string;
-  address: string;
-  zoneId: string;
-  experienceYears: number;
-  specialization: string[];
-  otherSpecialization: string;
-};
-
-type Location = {
+interface Zone {
   id: string;
   name: string;
   zoonnumber: number;
-};
+}
 
-type ApiError = {
-  message?: string;
-  response?: {
-    data?: {
-      message?: string;
+interface ComplaintsFormProps {
+  onClose?: () => void;
+}
+
+// Handles plain arrays, { data: [] }, and { data: { data: [] } }.
+function extractZones(response: unknown): Zone[] {
+  if ( Array.isArray(response)) {
+    return response as Zone[];
+  }
+
+  if (!response || typeof response !== "object") {
+    return [];
+  }
+
+  const result = response as {
+    data?: unknown;
+  };
+
+  if (Array.isArray(result.data)) {
+    return result.data as Zone[];
+  }
+
+  if (result.data && typeof result.data === "object") {
+    const nested = result.data as {
+      data?: unknown;
     };
-  };
-  data?: {
-    message?: string;
-  };
-};
 
-export default function ApplyTechnicianPage() {
-  const router = useRouter();
+    if (Array.isArray(nested.data)) {
+      return nested.data as Zone[];
+    }
+  }
 
-  const { mutateAsync, isPending } = useTechnicianApplication();
+  return [];
+}
+
+export default function ComplaintsForm({
+  onClose,
+}: ComplaintsFormProps) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [zoneId, setZoneId] = useState("");
+  const [priority, setPriority] = useState<Priority>("NORMAL");
+
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState("");
+
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+
+  const [locationError, setLocationError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [formError, setFormError] = useState("");
+  const [isGettingLocation, setIsGettingLocation] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
 
   const {
     data: locationResponse,
@@ -77,579 +95,567 @@ export default function ApplyTechnicianPage() {
     refetch: refetchLocations,
   } = useLocations();
 
-  const locations: Location[] = Array.isArray(locationResponse?.data)
-    ? locationResponse.data
-    : Array.isArray(locationResponse)
-      ? locationResponse
-      : [];
+  const createMutation = useCreateComplaint();
 
-  // Extract backend error message
-  const getErrorMessage = (error: unknown): string => {
-    const apiError = error as ApiError;
+  const zones = extractZones(locationResponse);
 
-    return (
-      apiError?.data?.message ||
-      apiError?.response?.data?.message ||
-      apiError?.message ||
-      "Something went wrong. Please try again."
-    );
+  // Revoke old preview URLs when the preview changes or component unmounts.
+  useEffect(() => {
+    if (!preview) return;
+
+    return () => {
+      URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  // Clear form messages when the user starts editing.
+  const clearMessages = () => {
+    setFormError("");
+    setSuccessMessage("");
   };
 
-  const form = useForm({
-    defaultValues: {
-      name: "",
-      email: "",
-      phone: "",
-      address: "",
-      zoneId: "",
-      experienceYears: 0,
-      specialization: [],
-      otherSpecialization: "",
-    } as FormValues,
+  // Get current GPS location.
+  const getCurrentLocation = () => {
+    setLocationError("");
+    setFormError("");
 
-    validators: {
-      onSubmit: ({ value }) => {
-        const specialization = value.specialization.filter(
-          (item) => item !== "Other"
-        );
+    if (!navigator.geolocation) {
+      setLocationError(
+        "Geolocation is not supported by your browser.",
+      );
+      return;
+    }
 
-        if (value.specialization.includes("Other")) {
-          if (!value.otherSpecialization.trim()) {
-            return {
-              fields: {
-                otherSpecialization: {
-                  message: "Enter your specialization",
-                },
-              },
-            };
-          }
+    setIsGettingLocation(true);
 
-          specialization.push(
-            value.otherSpecialization.trim()
-          );
-        }
-
-        const result = technicianApplicationSchema.safeParse({
-          ...value,
-          specialization,
-        });
-
-        if (!result.success) {
-          return result.error;
-        }
-
-        return undefined;
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLatitude(position.coords.latitude);
+        setLongitude(position.coords.longitude);
+        setLocationError("");
+        setIsGettingLocation(false);
       },
-    },
+      (error) => {
+        let message =
+          "Unable to get your location. Please allow location permission and try again.";
 
-    onSubmit: async ({ value }) => {
-      try {
-        const specialization = value.specialization.filter(
-          (item) => item !== "Other"
-        );
+        switch (error.code) {
+          case error.PERMISSION_DENIED:
+            message =
+              "Location permission denied. Please allow location access in your browser settings.";
+            break;
 
-        if (value.specialization.includes("Other")) {
-          specialization.push(
-            value.otherSpecialization.trim()
-          );
+          case error.POSITION_UNAVAILABLE:
+            message =
+              "Your current location is unavailable. Please try again.";
+            break;
+
+          case error.TIMEOUT:
+            message =
+              "The location request timed out. Please try again.";
+            break;
         }
 
-        const payload = {
-          name: value.name.trim(),
-          email: value.email.trim(),
-          phone: value.phone.trim(),
-          address: value.address.trim(),
-          zoneId: value.zoneId,
-          experienceYears: Number(value.experienceYears),
-          specialization,
-        };
-
-        const response = await mutateAsync(
-          payload as unknown as Parameters<typeof mutateAsync>[0]
-        );
-
-        // Show actual backend success message
-        toast.add({
-          title: "Application Submitted",
-          description:
-            response?.message ||
-            "Your technician application was submitted successfully.",
-          type: "success",
-        });
-
-        router.push("/");
-      } catch (error: unknown) {
-        // Show actual backend error message
-        toast.add({
-          title: "Application Failed",
-          description: getErrorMessage(error),
-          type: "error",
-        });
-      }
-    },
-  });
-
-  const inputClass =
-    "w-full rounded-md border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-50 disabled:cursor-not-allowed disabled:bg-gray-100";
-
-  const labelClass =
-    "mb-1.5 block text-xs font-semibold text-gray-600";
-
-  const FieldErrors = ({
-    errors,
-  }: {
-    errors: unknown[];
-  }) => {
-    if (!errors.length) return null;
-
-    return (
-      <p className="mt-1 text-xs text-red-500">
-        {String(
-          typeof errors[0] === "object" &&
-            errors[0] !== null &&
-            "message" in errors[0]
-            ? (errors[0] as { message: string }).message
-            : errors[0]
-        )}
-      </p>
+        setLocationError(message);
+        setIsGettingLocation(false);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      },
     );
   };
 
-  const handleFormSubmit = async (
-    event: React.FormEvent<HTMLFormElement>
+  // Handle image selection.
+  const handleFileChange = (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const selectedFile = event.target.files?.[0];
+
+    if (!selectedFile) return;
+
+    clearMessages();
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ];
+
+    if (!allowedTypes.includes(selectedFile.type)) {
+      setFormError("Only JPG, PNG and WEBP images are allowed.");
+      event.target.value = "";
+      return;
+    }
+
+    const maxFileSize = 5 * 1024 * 1024;
+
+    if (selectedFile.size > maxFileSize) {
+      setFormError("Image size must be less than 5MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setFile(selectedFile);
+    setPreview(URL.createObjectURL(selectedFile));
+  };
+
+  // Remove selected image.
+  const removeImage = () => {
+    setFile(null);
+    setPreview("");
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+
+    clearMessages();
+  };
+
+  // Reset form after successful submission.
+  const resetForm = () => {
+    setTitle("");
+    setDescription("");
+    setZoneId("");
+    setPriority("NORMAL");
+    setFile(null);
+    setPreview("");
+    setLatitude(null);
+    setLongitude(null);
+    setLocationError("");
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  // Submit complaint.
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>,
   ) => {
     event.preventDefault();
-    event.stopPropagation();
 
-    if (isPending) return;
+    if (submittingRef.current || createMutation.isPending) {
+      return;
+    }
 
-    await form.handleSubmit();
+    clearMessages();
+
+    if (!title.trim()) {
+      setFormError("Please enter a complaint title.");
+      return;
+    }
+
+    if (!description.trim()) {
+      setFormError("Please enter a complaint description.");
+      return;
+    }
+
+    if (!zoneId) {
+      setFormError("Please select your zone.");
+      return;
+    }
+
+    if (!file) {
+      setFormError("Please upload a complaint image.");
+      return;
+    }
+
+    if (latitude === null || longitude === null) {
+      setFormError("Please capture your current GPS location.");
+      return;
+    }
+
+    if (locationsError) {
+      setFormError(
+        "Unable to load zones. Please retry before submitting.",
+      );
+      return;
+    }
+
+    submittingRef.current = true;
+
+    try {
+      await createMutation.mutateAsync({
+        title: title.trim(),
+        description: description.trim(),
+        zoneId,
+        priority,
+        latitude,
+        longitude,
+        file,
+      });
+
+      setSuccessMessage(
+        "Your complaint has been submitted successfully.",
+      );
+
+      resetForm();
+
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
+    } catch (error: unknown) {
+      setFormError(
+        getErrorMessage(
+          error,
+          "Failed to submit your complaint. Please try again.",
+        ),
+      );
+    } finally {
+      submittingRef.current = false;
+    }
   };
 
+  const isSubmitting =
+    createMutation.isPending || submittingRef.current;
+
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-8">
-      <div className="mx-auto max-w-xl">
+    <div
+      id="complaint-form"
+      className="mx-auto w-full max-w-3xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8"
+    >
+      {/* Header */}
+      <div className="mb-7 flex items-start justify-between gap-4">
+        <div>
+          <span className="text-sm font-semibold uppercase tracking-wider text-blue-600">
+            CityCare Services
+          </span>
 
-        {/* Back */}
-        <Link
-          href="/"
-          className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-blue-600"
+          <h2 className="mt-2 text-2xl font-bold text-gray-900">
+            Submit a Complaint
+          </h2>
+
+          <p className="mt-2 text-sm text-gray-500">
+            Report a city issue and help us make your community better.
+          </p>
+        </div>
+
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900"
+            aria-label="Close form"
+          >
+            <X size={20} />
+          </button>
+        )}
+      </div>
+
+      {/* Success Message */}
+      {successMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-5 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700"
         >
-          <ArrowLeft size={15} />
-          Back to home
-        </Link>
+          <CheckCircle2 size={20} className="shrink-0" />
+          <span>{successMessage}</span>
+        </div>
+      )}
 
-        {/* Main Card */}
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+      {/* Error Message */}
+      {formError && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="mb-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          <AlertCircle size={20} className="mt-0.5 shrink-0" />
+          <span>{formError}</span>
+        </div>
+      )}
 
-          {/* Header */}
-          <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-              <Wrench size={21} />
-            </div>
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Complaint Title */}
+        <div>
+          <label
+            htmlFor="complaint-title"
+            className="mb-2 block text-sm font-semibold text-gray-700"
+          >
+            Complaint Title *
+          </label>
 
-            <div>
-              <h1 className="text-lg font-bold text-gray-800">
-                Technician Application
-              </h1>
+          <input
+            id="complaint-title"
+            type="text"
+            value={title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              clearMessages();
+            }}
+            placeholder="e.g. Broken road near my home"
+            maxLength={150}
+            required
+            disabled={isSubmitting}
+            className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-100"
+          />
+        </div>
 
-              <p className="text-xs text-gray-500">
-                Apply to become a CityCare technician.
-              </p>
-            </div>
+        {/* Description */}
+        <div>
+          <label
+            htmlFor="complaint-description"
+            className="mb-2 block text-sm font-semibold text-gray-700"
+          >
+            Description *
+          </label>
+
+          <textarea
+            id="complaint-description"
+            value={description}
+            onChange={(event) => {
+              setDescription(event.target.value);
+              clearMessages();
+            }}
+            placeholder="Describe the problem in detail..."
+            rows={5}
+            maxLength={5000}
+            required
+            disabled={isSubmitting}
+            className="w-full resize-none rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-100"
+          />
+        </div>
+
+        {/* Zone */}
+        <div>
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <label
+              htmlFor="complaint-zone"
+              className="block text-sm font-semibold text-gray-700"
+            >
+              Select Your Zone *
+            </label>
+
+            {locationsError && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFormError("");
+                  void refetchLocations();
+                }}
+                className="text-xs font-semibold text-blue-600 hover:underline"
+              >
+                Retry
+              </button>
+            )}
           </div>
 
-          <form
-            noValidate
-            onSubmit={handleFormSubmit}
-            className="space-y-5 p-5"
+          <select
+            id="complaint-zone"
+            value={zoneId}
+            onChange={(event) => {
+              setZoneId(event.target.value);
+              clearMessages();
+            }}
+            disabled={
+              locationsLoading || locationsError || isSubmitting
+            }
+            required
+            className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100"
           >
+            <option value="">
+              {locationsLoading
+                ? "Loading zones..."
+                : locationsError
+                  ? "Unable to load zones"
+                  : zones.length === 0
+                    ? "No zones available"
+                    : "Select your zone"}
+            </option>
 
-            {/* Personal Information */}
-            <section>
-              <div className="mb-3">
-                <h2 className="text-sm font-bold text-gray-800">
-                  Personal Information
-                </h2>
+            {zones.map((zone) => (
+              <option key={zone.id} value={zone.id}>
+                {zone.name} (Zone {zone.zoonnumber})
+              </option>
+            ))}
+          </select>
 
-                <p className="mt-0.5 text-xs text-gray-400">
-                  Provide your basic contact information.
-                </p>
+          {locationsError && (
+            <p className="mt-2 text-sm text-red-600">
+              Failed to load zones. Please retry.
+            </p>
+          )}
+
+          {!locationsLoading &&
+            !locationsError &&
+            zones.length === 0 && (
+              <p className="mt-2 text-sm text-amber-600">
+                No zones were found. Please contact support.
+              </p>
+            )}
+        </div>
+
+        {/* Priority */}
+        <div>
+          <label
+            htmlFor="complaint-priority"
+            className="mb-2 block text-sm font-semibold text-gray-700"
+          >
+            Complaint Priority
+          </label>
+
+          <select
+            id="complaint-priority"
+            value={priority}
+            onChange={(event) => {
+              setPriority(event.target.value as Priority);
+              clearMessages();
+            }}
+            disabled={isSubmitting}
+            className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-100"
+          >
+            <option value="LOW">Low</option>
+            <option value="NORMAL">Normal</option>
+            <option value="HIGH">High</option>
+            <option value="URGENT">Urgent</option>
+          </select>
+        </div>
+
+        {/* Location */}
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-gray-700">
+            Complaint Location *
+          </label>
+
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="rounded-lg bg-blue-100 p-2 text-blue-600">
+                  <MapPin size={20} />
+                </div>
+
+                <div>
+                  <p className="text-sm font-semibold text-gray-800">
+                    GPS Location
+                  </p>
+
+                  <p className="text-xs text-gray-500">
+                    {latitude !== null && longitude !== null
+                      ? `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`
+                      : "Your location has not been captured"}
+                  </p>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-
-                {/* Name */}
-                <form.Field name="name">
-                  {(field) => (
-                    <div>
-                      <label className={labelClass}>
-                        Full Name
-                      </label>
-
-                      <div className="relative">
-                        <User
-                          className="absolute left-3 top-3 text-gray-400"
-                          size={15}
-                        />
-
-                        <input
-                          type="text"
-                          autoComplete="name"
-                          className={`${inputClass} pl-9`}
-                          placeholder="Your full name"
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={(e) =>
-                            field.handleChange(e.target.value)
-                          }
-                        />
-                      </div>
-
-                      <FieldErrors errors={field.state.meta.errors} />
-                    </div>
-                  )}
-                </form.Field>
-
-                {/* Email */}
-                <form.Field name="email">
-                  {(field) => (
-                    <div>
-                      <label className={labelClass}>
-                        Email Address
-                      </label>
-
-                      <div className="relative">
-                        <Mail
-                          className="absolute left-3 top-3 text-gray-400"
-                          size={15}
-                        />
-
-                        <input
-                          type="email"
-                          autoComplete="email"
-                          className={`${inputClass} pl-9`}
-                          placeholder="your@email.com"
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={(e) =>
-                            field.handleChange(e.target.value)
-                          }
-                        />
-                      </div>
-
-                      <FieldErrors errors={field.state.meta.errors} />
-                    </div>
-                  )}
-                </form.Field>
-
-                {/* Phone */}
-                <form.Field name="phone">
-                  {(field) => (
-                    <div>
-                      <label className={labelClass}>
-                        Phone Number
-                      </label>
-
-                      <div className="relative">
-                        <Phone
-                          className="absolute left-3 top-3 text-gray-400"
-                          size={15}
-                        />
-
-                        <input
-                          type="tel"
-                          autoComplete="tel"
-                          className={`${inputClass} pl-9`}
-                          placeholder="01XXXXXXXXX"
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={(e) =>
-                            field.handleChange(e.target.value)
-                          }
-                        />
-                      </div>
-
-                      <FieldErrors errors={field.state.meta.errors} />
-                    </div>
-                  )}
-                </form.Field>
-
-                {/* Experience */}
-                <form.Field name="experienceYears">
-                  {(field) => (
-                    <div>
-                      <label className={labelClass}>
-                        Experience (Years)
-                      </label>
-
-                      <div className="relative">
-                        <BriefcaseBusiness
-                          className="absolute left-3 top-3 text-gray-400"
-                          size={15}
-                        />
-
-                        <input
-                          type="number"
-                          min="0"
-                          max="60"
-                          className={`${inputClass} pl-9`}
-                          placeholder="0"
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={(e) =>
-                            field.handleChange(
-                              e.target.value === ""
-                                ? 0
-                                : Number(e.target.value)
-                            )
-                          }
-                        />
-                      </div>
-
-                      <FieldErrors errors={field.state.meta.errors} />
-                    </div>
-                  )}
-                </form.Field>
-              </div>
-
-              {/* Address */}
-              <form.Field name="address">
-                {(field) => (
-                  <div className="mt-3">
-                    <label className={labelClass}>
-                      Full Address
-                    </label>
-
-                    <div className="relative">
-                      <MapPin
-                        className="absolute left-3 top-3 text-gray-400"
-                        size={15}
-                      />
-
-                      <textarea
-                        rows={2}
-                        className={`${inputClass} resize-none pl-9`}
-                        placeholder="Area, city, street address..."
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(e) =>
-                          field.handleChange(e.target.value)
-                        }
-                      />
-                    </div>
-
-                    <FieldErrors errors={field.state.meta.errors} />
-                  </div>
-                )}
-              </form.Field>
-            </section>
-
-            <div className="border-t border-gray-100" />
-
-            {/* Zone Selection */}
-            <section>
-              <div className="mb-3">
-                <h2 className="text-sm font-bold text-gray-800">
-                  Service Location
-                </h2>
-
-                <p className="mt-0.5 text-xs text-gray-400">
-                  Select the zone where you can provide services.
-                </p>
-              </div>
-
-              <form.Field name="zoneId">
-                {(field) => (
-                  <div>
-                    <label className={labelClass}>
-                      Select Your Zone
-                    </label>
-
-                    <div className="relative">
-                      <MapPinned
-                        className="absolute left-3 top-3 text-gray-400"
-                        size={16}
-                      />
-
-                      <select
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(e) =>
-                          field.handleChange(e.target.value)
-                        }
-                        disabled={locationsLoading || locationsError}
-                        className={`${inputClass} appearance-none pl-9`}
-                      >
-                        <option value="">
-                          {locationsLoading
-                            ? "Loading zones..."
-                            : locationsError
-                              ? "Unable to load zones"
-                              : "Select your service zone"}
-                        </option>
-
-                        {locations.map((location) => (
-                          <option
-                            key={location.id}
-                            value={location.id}
-                          >
-                            {location.name} - Zone {location.zoonnumber}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <FieldErrors errors={field.state.meta.errors} />
-
-                    {locationsError && (
-                      <div className="mt-2 flex items-center justify-between rounded-md bg-red-50 p-2.5 text-xs text-red-600">
-                        <span>Failed to load zones.</span>
-
-                        <button
-                          type="button"
-                          onClick={() => refetchLocations()}
-                          className="font-semibold underline"
-                        >
-                          Retry
-                        </button>
-                      </div>
-                    )}
-
-                    {!locationsLoading &&
-                      !locationsError &&
-                      locations.length === 0 && (
-                        <p className="mt-2 text-xs text-orange-600">
-                          No service zones are available.
-                        </p>
-                      )}
-                  </div>
-                )}
-              </form.Field>
-            </section>
-
-            <div className="border-t border-gray-100" />
-
-            {/* Specialization */}
-            <form.Field name="specialization">
-              {(field) => (
-                <section>
-                  <div className="mb-3 flex items-center justify-between">
-                    <div>
-                      <h2 className="text-sm font-bold text-gray-800">
-                        Professional Specialization
-                      </h2>
-
-                      <p className="mt-0.5 text-xs text-gray-400">
-                        Select your professional skills.
-                      </p>
-                    </div>
-
-                    <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-600">
-                      {field.state.value.length} selected
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    {specializationOptions.map((option) => {
-                      const checked =
-                        field.state.value.includes(option);
-
-                      return (
-                        <label
-                          key={option}
-                          className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2.5 text-xs transition ${
-                            checked
-                              ? "border-blue-300 bg-blue-50 text-blue-700"
-                              : "border-gray-200 text-gray-600 hover:bg-gray-50"
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e) => {
-                              const updated = e.target.checked
-                                ? [...field.state.value, option]
-                                : field.state.value.filter(
-                                    (v) => v !== option
-                                  );
-
-                              field.handleChange(updated);
-                            }}
-                            className="h-3.5 w-3.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                          />
-
-                          {option}
-                        </label>
-                      );
-                    })}
-                  </div>
-
-                  {/* Other Specialization */}
-                  {field.state.value.includes("Other") && (
-                    <form.Field name="otherSpecialization">
-                      {(otherField) => (
-                        <div className="mt-3">
-                          <label className={labelClass}>
-                            Your Specialization
-                          </label>
-
-                          <input
-                            type="text"
-                            className={inputClass}
-                            placeholder="e.g. Solar Panel Maintenance"
-                            value={otherField.state.value}
-                            onBlur={otherField.handleBlur}
-                            onChange={(e) =>
-                              otherField.handleChange(e.target.value)
-                            }
-                          />
-
-                          <FieldErrors errors={otherField.state.meta.errors} />
-                        </div>
-                      )}
-                    </form.Field>
-                  )}
-                </section>
-              )}
-            </form.Field>
-
-            <div className="border-t border-gray-100" />
-
-            {/* Submit */}
-            <section>
               <button
-                type="submit"
-                disabled={
-                  isPending ||
-                  locationsLoading ||
-                  locationsError ||
-                  locations.length === 0
-                }
-                className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-600 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                type="button"
+                onClick={getCurrentLocation}
+                disabled={isGettingLocation || isSubmitting}
+                className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isPending ? (
+                {isGettingLocation ? (
                   <>
-                    <Loader2 size={17} className="animate-spin" />
-                    Submitting Application...
+                    <Loader2 size={15} className="animate-spin" />
+                    Getting Location...
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 size={17} />
-                    Submit Application
+                    <MapPin size={15} />
+                    {latitude !== null
+                      ? "Update Location"
+                      : "Get Location"}
                   </>
                 )}
               </button>
+            </div>
 
-              <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-gray-400">
-                <Clock size={13} />
-                Your application will be reviewed by our administration team.
+            {locationError && (
+              <p role="alert" className="mt-3 text-sm text-red-600">
+                {locationError}
               </p>
-            </section>
-
-          </form>
+            )}
+          </div>
         </div>
-      </div>
-    </main>
+
+        {/* Image Upload */}
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-gray-700">
+            Complaint Image *
+          </label>
+
+          {!preview ? (
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 px-5 py-9 text-center transition hover:border-blue-400 hover:bg-blue-50">
+              <div className="mb-3 rounded-full bg-blue-100 p-3 text-blue-600">
+                <ImagePlus size={24} />
+              </div>
+
+              <span className="text-sm font-semibold text-gray-800">
+                Upload complaint image
+              </span>
+
+              <span className="mt-1 text-xs text-gray-500">
+                JPG, PNG or WEBP · Maximum 5MB
+              </span>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleFileChange}
+                disabled={isSubmitting}
+                className="hidden"
+              />
+            </label>
+          ) : (
+            <div className="relative overflow-hidden rounded-xl border border-gray-200">
+              <img
+                src={preview}
+                alt="Complaint preview"
+                className="h-64 w-full object-cover"
+              />
+
+              {!isSubmitting && (
+                <button
+                  type="button"
+                  onClick={removeImage}
+                  className="absolute right-3 top-3 rounded-full bg-white p-2 text-red-600 shadow transition hover:bg-red-50"
+                  aria-label="Remove image"
+                >
+                  <X size={18} />
+                </button>
+              )}
+
+              <div className="bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                {file?.name}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Submit Button */}
+        <button
+          type="submit"
+          disabled={
+            isSubmitting ||
+            locationsLoading ||
+            locationsError ||
+            zones.length === 0 ||
+            isGettingLocation
+          }
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 size={18} className="animate-spin" />
+              Submitting Complaint...
+            </>
+          ) : (
+            <>
+              <Send size={18} />
+              Submit Complaint
+            </>
+          )}
+        </button>
+
+        <p className="text-center text-xs text-gray-500">
+          By submitting, you confirm that the information provided is
+          accurate.
+        </p>
+      </form>
+    </div>
   );
 }

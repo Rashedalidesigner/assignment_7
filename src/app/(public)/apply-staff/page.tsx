@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useRef } from "react";
 import { useForm } from "@tanstack/react-form";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,12 +12,14 @@ import {
   FileText,
   Loader2,
   Upload,
+  X,
 } from "lucide-react";
 
 import { toast } from "@/components/ui/toast";
 import { staffApplicationSchema } from "@/validation/staff/staff";
 import { useStaffApplication } from "@/hooks/staff.hook";
 import { useDepartments } from "@/hooks/department.hook";
+import { getErrorMessage } from "@/util/showError";
 
 const DEPARTMENT_ROLES = [
   { value: "ZONE_HEAD", label: "Zone Head" },
@@ -24,24 +27,45 @@ const DEPARTMENT_ROLES = [
   { value: "FIELD_OFFICER", label: "Field Officer" },
 ] as const;
 
-const inputClass =
-  "w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100";
-
 type DepartmentRole =
   | "ZONE_HEAD"
   | "STAFF"
   | "FIELD_OFFICER";
+
+const inputClass =
+  "w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100";
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+const ALLOWED_EXTENSIONS = ["pdf", "doc", "docx"];
+
+const ALLOWED_TYPES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
+
+interface Department {
+  id: string;
+  name: string;
+}
+
 export default function ApplyStaffPage() {
   const router = useRouter();
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const submittingRef = useRef(false);
+
   const { mutateAsync, isPending } = useStaffApplication();
 
   const {
     data: departmentsData,
     isLoading: isDepartmentsLoading,
     isError: isDepartmentsError,
+    refetch: refetchDepartments,
   } = useDepartments();
 
-  const departments = departmentsData?.data ?? [];
+  const departments: Department[] = departmentsData?.data ?? [];
 
   const form = useForm({
     defaultValues: {
@@ -58,17 +82,43 @@ export default function ApplyStaffPage() {
     },
 
     onSubmit: async ({ value }) => {
+      if (submittingRef.current || isPending) {
+        return;
+      }
+
+      // Validate resume.
       if (!value.file) {
         toast.add({
           title: "Resume Required",
-          description: "Please upload your resume.",
+          description: "Please upload your resume before submitting.",
           type: "error",
         });
         return;
       }
 
+      if (isDepartmentsError) {
+        toast.add({
+          title: "Departments Unavailable",
+          description:
+            "Unable to load departments. Please retry and try again.",
+          type: "error",
+        });
+        return;
+      }
+
+      if (!value.departmentRole) {
+        toast.add({
+          title: "Role Required",
+          description: "Please select your department role.",
+          type: "error",
+        });
+        return;
+      }
+
+      submittingRef.current = true;
+
       try {
-        const response = await mutateAsync({
+        await mutateAsync({
           name: value.name.trim(),
           email: value.email.trim(),
           departmentId: value.departmentId,
@@ -80,27 +130,80 @@ export default function ApplyStaffPage() {
         toast.add({
           title: "Application Submitted",
           description:
-            response?.message ||
             "Your staff application has been submitted successfully.",
           type: "success",
         });
+
+        // Reset file input before navigation.
+        if (fileInputRef.current) {
+          fileInputRef.current.value = "";
+        }
+
         router.push("/login");
-      } catch (error: any) {
+      } catch (error: unknown) {
         toast.add({
           title: "Application Failed",
-          description:
-            error?.response?.data?.message ||
-            error?.message ||
-            "Something went wrong. Please try again.",
+          description: getErrorMessage(
+            error,
+            "Unable to submit your staff application. Please try again.",
+          ),
           type: "error",
         });
+      } finally {
+        submittingRef.current = false;
       }
     },
   });
 
+  const handleResumeChange = (
+    file: File | undefined,
+    onChange: (value: File | undefined) => void,
+  ) => {
+    if (!file) return;
+
+    const extension = file.name.split(".").pop()?.toLowerCase();
+
+    if (
+      !extension ||
+      !ALLOWED_EXTENSIONS.includes(extension) ||
+      !ALLOWED_TYPES.includes(file.type)
+    ) {
+      toast.add({
+        title: "Invalid File",
+        description: "Only PDF, DOC and DOCX files are allowed.",
+        type: "error",
+      });
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
+      onChange(undefined);
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      toast.add({
+        title: "File Too Large",
+        description: "Resume must be smaller than 5MB.",
+        type: "error",
+      });
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
+      onChange(undefined);
+      return;
+    }
+
+    onChange(file);
+  };
+
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-12">
       <div className="mx-auto max-w-2xl">
+        {/* Back Button */}
         <Link
           href="/"
           className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-blue-600"
@@ -110,6 +213,7 @@ export default function ApplyStaffPage() {
         </Link>
 
         <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-10">
+          {/* Header */}
           <div className="mb-8">
             <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
               <BriefcaseBusiness size={28} />
@@ -126,9 +230,9 @@ export default function ApplyStaffPage() {
           </div>
 
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
+            onSubmit={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
               form.handleSubmit();
             }}
             className="space-y-5"
@@ -137,23 +241,31 @@ export default function ApplyStaffPage() {
             <form.Field name="name">
               {(field) => (
                 <div>
-                  <label className="mb-2 block text-sm font-semibold text-gray-700">
-                    Full Name
+                  <label
+                    htmlFor="staff-name"
+                    className="mb-2 block text-sm font-semibold text-gray-700"
+                  >
+                    Full Name *
                   </label>
 
                   <input
+                    id="staff-name"
                     type="text"
                     className={inputClass}
                     placeholder="Enter your full name"
                     value={field.state.value}
                     onBlur={field.handleBlur}
-                    onChange={(e) =>
-                      field.handleChange(e.target.value)
+                    disabled={isPending}
+                    onChange={(event) =>
+                      field.handleChange(event.target.value)
                     }
                   />
 
-                  {field.state.meta.errors.map((error, i) => (
-                    <p key={i} className="mt-1 text-xs text-red-500">
+                  {field.state.meta.errors.map((error, index) => (
+                    <p
+                      key={index}
+                      className="mt-1 text-xs text-red-500"
+                    >
                       {String(error)}
                     </p>
                   ))}
@@ -165,23 +277,31 @@ export default function ApplyStaffPage() {
             <form.Field name="email">
               {(field) => (
                 <div>
-                  <label className="mb-2 block text-sm font-semibold text-gray-700">
-                    Email Address
+                  <label
+                    htmlFor="staff-email"
+                    className="mb-2 block text-sm font-semibold text-gray-700"
+                  >
+                    Email Address *
                   </label>
 
                   <input
+                    id="staff-email"
                     type="email"
                     className={inputClass}
                     placeholder="example@email.com"
                     value={field.state.value}
                     onBlur={field.handleBlur}
-                    onChange={(e) =>
-                      field.handleChange(e.target.value)
+                    disabled={isPending}
+                    onChange={(event) =>
+                      field.handleChange(event.target.value)
                     }
                   />
 
-                  {field.state.meta.errors.map((error, i) => (
-                    <p key={i} className="mt-1 text-xs text-red-500">
+                  {field.state.meta.errors.map((error, index) => (
+                    <p
+                      key={index}
+                      className="mt-1 text-xs text-red-500"
+                    >
                       {String(error)}
                     </p>
                   ))}
@@ -193,19 +313,37 @@ export default function ApplyStaffPage() {
             <form.Field name="departmentId">
               {(field) => (
                 <div>
-                  <label className="mb-2 block text-sm font-semibold text-gray-700">
-                    Department
-                  </label>
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <label
+                      htmlFor="staff-department"
+                      className="block text-sm font-semibold text-gray-700"
+                    >
+                      Department *
+                    </label>
+
+                    {isDepartmentsError && (
+                      <button
+                        type="button"
+                        onClick={() => void refetchDepartments()}
+                        className="text-xs font-semibold text-blue-600 hover:underline"
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </div>
 
                   <select
+                    id="staff-department"
                     className={inputClass}
                     value={field.state.value}
                     onBlur={field.handleBlur}
-                    onChange={(e) =>
-                      field.handleChange(e.target.value)
+                    onChange={(event) =>
+                      field.handleChange(event.target.value)
                     }
                     disabled={
-                      isDepartmentsLoading || isDepartmentsError
+                      isDepartmentsLoading ||
+                      isDepartmentsError ||
+                      isPending
                     }
                   >
                     <option value="">
@@ -213,32 +351,40 @@ export default function ApplyStaffPage() {
                         ? "Loading departments..."
                         : isDepartmentsError
                           ? "Unable to load departments"
-                          : "Select your department"}
+                          : departments.length === 0
+                            ? "No departments available"
+                            : "Select your department"}
                     </option>
 
-                    {departments.map(
-                      (department: {
-                        id: string;
-                        name: string;
-                      }) => (
-                        <option
-                          key={department.id}
-                          value={department.id}
-                        >
-                          {department.name}
-                        </option>
-                      )
-                    )}
+                    {departments.map((department) => (
+                      <option
+                        key={department.id}
+                        value={department.id}
+                      >
+                        {department.name}
+                      </option>
+                    ))}
                   </select>
 
                   {isDepartmentsError && (
-                    <p className="mt-1 text-xs text-red-500">
-                      Failed to load departments. Please refresh.
+                    <p role="alert" className="mt-1 text-xs text-red-500">
+                      Failed to load departments. Please retry.
                     </p>
                   )}
 
-                  {field.state.meta.errors.map((error, i) => (
-                    <p key={i} className="mt-1 text-xs text-red-500">
+                  {!isDepartmentsLoading &&
+                    !isDepartmentsError &&
+                    departments.length === 0 && (
+                      <p className="mt-1 text-xs text-amber-600">
+                        No departments are currently available.
+                      </p>
+                    )}
+
+                  {field.state.meta.errors.map((error, index) => (
+                    <p
+                      key={index}
+                      className="mt-1 text-xs text-red-500"
+                    >
                       {String(error)}
                     </p>
                   ))}
@@ -250,16 +396,21 @@ export default function ApplyStaffPage() {
             <form.Field name="departmentRole">
               {(field) => (
                 <div>
-                  <label className="mb-2 block text-sm font-semibold text-gray-700">
-                    Department Role
+                  <label
+                    htmlFor="staff-role"
+                    className="mb-2 block text-sm font-semibold text-gray-700"
+                  >
+                    Department Role *
                   </label>
 
                   <select
+                    id="staff-role"
                     className={inputClass}
                     value={field.state.value}
                     onBlur={field.handleBlur}
-                    onChange={(e) =>
-                      field.handleChange(e.target.value)
+                    disabled={isPending}
+                    onChange={(event) =>
+                      field.handleChange(event.target.value)
                     }
                   >
                     <option value="">
@@ -276,8 +427,11 @@ export default function ApplyStaffPage() {
                     ))}
                   </select>
 
-                  {field.state.meta.errors.map((error, i) => (
-                    <p key={i} className="mt-1 text-xs text-red-500">
+                  {field.state.meta.errors.map((error, index) => (
+                    <p
+                      key={index}
+                      className="mt-1 text-xs text-red-500"
+                    >
                       {String(error)}
                     </p>
                   ))}
@@ -289,23 +443,31 @@ export default function ApplyStaffPage() {
             <form.Field name="address">
               {(field) => (
                 <div>
-                  <label className="mb-2 block text-sm font-semibold text-gray-700">
-                    Address
+                  <label
+                    htmlFor="staff-address"
+                    className="mb-2 block text-sm font-semibold text-gray-700"
+                  >
+                    Address *
                   </label>
 
                   <textarea
+                    id="staff-address"
                     rows={3}
                     className={inputClass}
                     placeholder="Enter your current address"
                     value={field.state.value}
                     onBlur={field.handleBlur}
-                    onChange={(e) =>
-                      field.handleChange(e.target.value)
+                    disabled={isPending}
+                    onChange={(event) =>
+                      field.handleChange(event.target.value)
                     }
                   />
 
-                  {field.state.meta.errors.map((error, i) => (
-                    <p key={i} className="mt-1 text-xs text-red-500">
+                  {field.state.meta.errors.map((error, index) => (
+                    <p
+                      key={index}
+                      className="mt-1 text-xs text-red-500"
+                    >
                       {String(error)}
                     </p>
                   ))}
@@ -318,7 +480,7 @@ export default function ApplyStaffPage() {
               {(field) => (
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
-                    Upload Resume
+                    Upload Resume *
                   </label>
 
                   <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 px-5 py-8 text-center transition hover:border-blue-500 hover:bg-blue-50">
@@ -337,57 +499,54 @@ export default function ApplyStaffPage() {
                     </span>
 
                     <input
+                      ref={fileInputRef}
                       type="file"
-                      accept=".pdf,.doc,.docx"
+                      accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                       className="hidden"
+                      disabled={isPending}
                       onBlur={field.handleBlur}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-
-                        if (!file) return;
-
-                        const allowedTypes = [
-                          "application/pdf",
-                          "application/msword",
-                          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                        ];
-
-                        if (!allowedTypes.includes(file.type)) {
-                          toast.add({
-                            title: "Invalid File",
-                            description:
-                              "Only PDF, DOC and DOCX files are allowed.",
-                            type: "error",
-                          });
-                          e.target.value = "";
-                          return;
-                        }
-
-                        if (file.size > 5 * 1024 * 1024) {
-                          toast.add({
-                            title: "File Too Large",
-                            description:
-                              "Resume must be smaller than 5MB.",
-                            type: "error",
-                          });
-                          e.target.value = "";
-                          return;
-                        }
-
-                        field.handleChange(file);
+                      onChange={(event) => {
+                        handleResumeChange(
+                          event.target.files?.[0],
+                          field.handleChange,
+                        );
                       }}
                     />
                   </label>
 
                   {field.state.value && (
-                    <p className="mt-2 flex items-center gap-2 text-xs text-green-600">
-                      <FileText size={15} />
-                      {field.state.value.name}
-                    </p>
+                    <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-green-50 px-3 py-2">
+                      <p className="flex min-w-0 items-center gap-2 text-xs text-green-700">
+                        <FileText size={15} className="shrink-0" />
+                        <span className="truncate">
+                          {field.state.value.name}
+                        </span>
+                      </p>
+
+                      {!isPending && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            field.handleChange(undefined);
+
+                            if (fileInputRef.current) {
+                              fileInputRef.current.value = "";
+                            }
+                          }}
+                          className="shrink-0 rounded-md p-1 text-red-500 hover:bg-red-100"
+                          aria-label="Remove resume"
+                        >
+                          <X size={16} />
+                        </button>
+                      )}
+                    </div>
                   )}
 
-                  {field.state.meta.errors.map((error, i) => (
-                    <p key={i} className="mt-1 text-xs text-red-500">
+                  {field.state.meta.errors.map((error, index) => (
+                    <p
+                      key={index}
+                      className="mt-1 text-xs text-red-500"
+                    >
                       {String(error)}
                     </p>
                   ))}
@@ -410,7 +569,8 @@ export default function ApplyStaffPage() {
               disabled={
                 isPending ||
                 isDepartmentsLoading ||
-                isDepartmentsError
+                isDepartmentsError ||
+                departments.length === 0
               }
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >

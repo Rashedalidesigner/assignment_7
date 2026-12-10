@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -15,6 +15,7 @@ import {
 
 import { useChangeUserPassword } from "@/hooks";
 import { toast } from "@/components/ui/toast";
+import { getErrorMessage } from "@/util/showError";
 
 // Keep this component OUTSIDE ChangePasswordPage
 function PasswordField({
@@ -56,7 +57,12 @@ function PasswordField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          autoComplete="off"
+          autoComplete={
+            id === "currentPassword"
+              ? "current-password"
+              : "new-password"
+          }
+          required
           className="h-12 w-full rounded-xl border border-gray-200 bg-gray-50 pl-11 pr-12 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-lime-500 focus:bg-white focus:ring-4 focus:ring-lime-100"
         />
 
@@ -85,6 +91,7 @@ export default function ChangePasswordPage() {
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
+  // Password strength calculation
   const strength =
     Number(newPassword.length >= 8) +
     Number(/[A-Z]/.test(newPassword)) +
@@ -92,7 +99,37 @@ export default function ChangePasswordPage() {
     Number(/[0-9]/.test(newPassword)) +
     Number(/[^A-Za-z0-9]/.test(newPassword));
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  // Password requirements
+  const passwordRequirements = [
+    {
+      label: "At least 8 characters",
+      valid: newPassword.length >= 8,
+    },
+    {
+      label: "One uppercase letter",
+      valid: /[A-Z]/.test(newPassword),
+    },
+    {
+      label: "One lowercase letter",
+      valid: /[a-z]/.test(newPassword),
+    },
+    {
+      label: "One number",
+      valid: /[0-9]/.test(newPassword),
+    },
+    {
+      label: "One special character",
+      valid: /[^A-Za-z0-9]/.test(newPassword),
+    },
+  ];
+
+  // Check whether all password requirements are satisfied
+  const isPasswordStrong = passwordRequirements.every(
+    (requirement) => requirement.valid,
+  );
+
+  // Handle password change
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!currentPassword || !newPassword || !confirmPassword) {
@@ -116,7 +153,18 @@ export default function ChangePasswordPage() {
     if (newPassword === currentPassword) {
       toast.add({
         title: "Invalid Password",
-        description: "New password must be different from current password.",
+        description:
+          "New password must be different from current password.",
+        type: "error",
+      });
+      return;
+    }
+
+    if (!isPasswordStrong) {
+      toast.add({
+        title: "Weak Password",
+        description:
+          "Include uppercase, lowercase, number and special characters.",
         type: "error",
       });
       return;
@@ -125,7 +173,8 @@ export default function ChangePasswordPage() {
     if (newPassword !== confirmPassword) {
       toast.add({
         title: "Password Mismatch",
-        description: "New password and confirm password do not match.",
+        description:
+          "New password and confirm password do not match.",
         type: "error",
       });
       return;
@@ -137,7 +186,7 @@ export default function ChangePasswordPage() {
         newPassword,
       },
       {
-        onSuccess: (response: any) => {
+        onSuccess: (response) => {
           toast.add({
             title: "Password Changed",
             description:
@@ -146,16 +195,24 @@ export default function ChangePasswordPage() {
             type: "success",
           });
 
+          // Clear password fields
           setCurrentPassword("");
           setNewPassword("");
           setConfirmPassword("");
+
+          // Reset visibility
+          setShowCurrent(false);
+          setShowNew(false);
+          setShowConfirm(false);
         },
-        onError: (error: any) => {
+
+        onError: (error: unknown) => {
           toast.add({
             title: "Password Change Failed",
-            description:
-              error?.message ||
+            description: getErrorMessage(
+              error,
               "Something went wrong. Please try again.",
+            ),
             type: "error",
           });
         },
@@ -166,6 +223,7 @@ export default function ChangePasswordPage() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
+        {/* Back Button */}
         <button
           type="button"
           onClick={() => router.back()}
@@ -175,6 +233,7 @@ export default function ChangePasswordPage() {
           Back
         </button>
 
+        {/* Page Header */}
         <div className="mb-8">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-lime-100 text-lime-700">
             <LockKeyhole size={24} />
@@ -190,6 +249,7 @@ export default function ChangePasswordPage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+          {/* Password Form */}
           <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-8">
             <h2 className="mb-2 text-lg font-bold text-gray-900">
               Password Settings
@@ -200,16 +260,20 @@ export default function ChangePasswordPage() {
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Current Password */}
               <PasswordField
                 id="currentPassword"
                 label="Current Password"
                 value={currentPassword}
                 onChange={setCurrentPassword}
                 show={showCurrent}
-                toggle={() => setShowCurrent((prev) => !prev)}
+                toggle={() =>
+                  setShowCurrent((prev) => !prev)
+                }
                 placeholder="Enter current password"
               />
 
+              {/* New Password */}
               <div className="space-y-3">
                 <PasswordField
                   id="newPassword"
@@ -221,6 +285,7 @@ export default function ChangePasswordPage() {
                   placeholder="Enter new password"
                 />
 
+                {/* Password Strength */}
                 {newPassword && (
                   <div className="space-y-2">
                     <div className="flex justify-between text-xs">
@@ -257,16 +322,20 @@ export default function ChangePasswordPage() {
                 )}
               </div>
 
+              {/* Confirm Password */}
               <PasswordField
                 id="confirmPassword"
                 label="Confirm New Password"
                 value={confirmPassword}
                 onChange={setConfirmPassword}
                 show={showConfirm}
-                toggle={() => setShowConfirm((prev) => !prev)}
+                toggle={() =>
+                  setShowConfirm((prev) => !prev)
+                }
                 placeholder="Confirm new password"
               />
 
+              {/* Password Match */}
               {confirmPassword && (
                 <p
                   className={`flex items-center gap-2 text-xs font-medium ${
@@ -283,6 +352,7 @@ export default function ChangePasswordPage() {
                 </p>
               )}
 
+              {/* Actions */}
               <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-6 sm:flex-row sm:justify-end">
                 <button
                   type="button"
@@ -299,7 +369,10 @@ export default function ChangePasswordPage() {
                 >
                   {changePasswordMutation.isPending ? (
                     <>
-                      <Loader2 size={17} className="animate-spin" />
+                      <Loader2
+                        size={17}
+                        className="animate-spin"
+                      />
                       Updating...
                     </>
                   ) : (
@@ -313,7 +386,9 @@ export default function ChangePasswordPage() {
             </form>
           </div>
 
+          {/* Right Sidebar */}
           <div className="space-y-5">
+            {/* Password Requirements */}
             <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
               <ShieldCheck
                 size={25}
@@ -329,32 +404,35 @@ export default function ChangePasswordPage() {
               </p>
 
               <ul className="mt-5 space-y-3 text-xs text-gray-600">
-                {[
-                  ["At least 8 characters", newPassword.length >= 8],
-                  ["One uppercase letter", /[A-Z]/.test(newPassword)],
-                  ["One lowercase letter", /[a-z]/.test(newPassword)],
-                  ["One number", /[0-9]/.test(newPassword)],
-                  [
-                    "One special character",
-                    /[^A-Za-z0-9]/.test(newPassword),
-                  ],
-                ].map(([label, valid]) => (
+                {passwordRequirements.map((requirement) => (
                   <li
-                    key={String(label)}
+                    key={requirement.label}
                     className="flex items-center gap-2"
                   >
                     <CheckCircle2
                       size={15}
                       className={
-                        valid ? "text-green-500" : "text-gray-300"
+                        requirement.valid
+                          ? "text-green-500"
+                          : "text-gray-300"
                       }
                     />
-                    {label}
+
+                    <span
+                      className={
+                        requirement.valid
+                          ? "text-green-600"
+                          : "text-gray-600"
+                      }
+                    >
+                      {requirement.label}
+                    </span>
                   </li>
                 ))}
               </ul>
             </div>
 
+            {/* Security Tip */}
             <div className="rounded-2xl border border-lime-100 bg-lime-50 p-5">
               <div className="flex items-start gap-3">
                 <ShieldCheck
