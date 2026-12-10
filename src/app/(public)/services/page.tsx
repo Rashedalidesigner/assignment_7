@@ -1,158 +1,182 @@
 
 import Link from "next/link";
 import {
-  Trash2,
+  ArrowRight,
   Construction,
   Droplets,
   Lightbulb,
-  TreePine,
+  Recycle,
   ShieldCheck,
-  ArrowRight,
-  MapPin,
+  Trees,
+  Waves,
 } from "lucide-react";
-import PublicPageHeader from "@/components/public/PublicPageHeader";
 
 const services = [
   {
-    title: "Waste Management",
-    code: "WMD",
+    title: "Road & Infrastructure",
     description:
-      "Report garbage collection problems, overflowing bins, and illegal waste dumping.",
-    icon: Trash2,
-    color: "bg-emerald-50 text-emerald-700",
-  },
-  {
-    title: "Roads & Infrastructure",
-    code: "RID",
-    description:
-      "Report damaged roads, potholes, broken footpaths, and drainage infrastructure.",
+      "Report damaged roads, broken sidewalks, potholes, and other infrastructure problems.",
     icon: Construction,
-    color: "bg-blue-50 text-blue-700",
+    color: "bg-orange-50 text-orange-600",
   },
   {
-    title: "Water & Drainage",
-    code: "WATER",
+    title: "Water Supply",
     description:
-      "Submit complaints about water supply, blocked drains, and waterlogging.",
+      "Report water supply interruptions, leaking pipes, and other water-related issues.",
     icon: Droplets,
-    color: "bg-cyan-50 text-cyan-700",
+    color: "bg-blue-50 text-blue-600",
+  },
+  {
+    title: "Waste Management",
+    description:
+      "Help maintain a clean city by reporting garbage collection and waste disposal problems.",
+    icon: Recycle,
+    color: "bg-emerald-50 text-emerald-600",
   },
   {
     title: "Street Lighting",
-    code: "LIGHT",
     description:
-      "Report broken streetlights, dark streets, and public lighting problems.",
+      "Report broken street lights and lighting problems in public areas.",
     icon: Lightbulb,
-    color: "bg-amber-50 text-amber-700",
+    color: "bg-amber-50 text-amber-600",
   },
   {
-    title: "Environmental Protection",
-    code: "EPD",
+    title: "Drainage & Sewerage",
     description:
-      "Report pollution, environmental hazards, and unauthorized dumping.",
-    icon: TreePine,
-    color: "bg-green-50 text-green-700",
+      "Report blocked drains, waterlogging, and drainage-related problems.",
+    icon: Waves,
+    color: "bg-cyan-50 text-cyan-600",
   },
   {
     title: "Public Safety",
-    code: "SAFETY",
     description:
-      "Report public infrastructure hazards and other non-emergency safety concerns.",
+      "Notify the relevant city authorities about public infrastructure and safety concerns.",
     icon: ShieldCheck,
-    color: "bg-violet-50 text-violet-700",
+    color: "bg-red-50 text-red-600",
+  },
+  {
+    title: "Parks & Green Spaces",
+    description:
+      "Report maintenance problems involving parks, trees, and public green spaces.",
+    icon: Trees,
+    color: "bg-green-50 text-green-600",
   },
 ];
 
 export default function ServicesPage() {
   return (
-    <>
-      <PublicPageHeader
-        badge="CityCare Services"
-        title="City services made easier."
-        description="Explore city services, report local problems, and help make your community cleaner, safer, and better."
-      />
+    <main className="min-h-screen bg-slate-50">
+      {/* Hero */}
+      <section className="relative overflow-hidden bg-slate-950 py-24 text-white">
+        <div className="absolute -right-20 -top-20 h-80 w-80 rounded-full bg-blue-600/20 blur-3xl" />
+        <div className="absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl" />
 
-      <main className="bg-white px-4 py-16">
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-wider text-zinc-500">
-                Our departments
-              </p>
-              <h2 className="mt-2 text-2xl font-bold text-zinc-950 sm:text-3xl">
-                Explore available services
-              </h2>
-            </div>
-            <p className="max-w-md text-sm leading-6 text-zinc-500">
-              Choose the relevant service to submit your complaint to the
-              appropriate department.
+        <div className="relative mx-auto max-w-7xl px-4 text-center sm:px-6 lg:px-8">
+          <span className="inline-flex rounded-full border border-blue-400/30 bg-blue-400/10 px-4 py-2 text-sm font-medium text-blue-300">
+            CityCare Public Services
+          </span>
+
+          <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+            Better Services for a
+            <span className="text-blue-400"> Better City</span>
+          </h1>
+
+          <p className="mx-auto mt-6 max-w-2xl text-base leading-8 text-slate-300 sm:text-lg">
+            Discover city services and help improve your community by
+            reporting problems to the appropriate authorities.
+          </p>
+
+          <Link
+            href="/complaints/create"
+            className="mt-9 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-7 py-4 font-semibold text-white transition hover:bg-blue-700"
+          >
+            Submit a Complaint
+            <ArrowRight size={18} />
+          </Link>
+        </div>
+      </section>
+
+      {/* Services */}
+      <section className="py-20 sm:py-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-12 max-w-2xl">
+            <p className="text-sm font-bold uppercase tracking-widest text-blue-600">
+              What We Handle
+            </p>
+
+            <h2 className="mt-3 text-3xl font-bold text-slate-900 sm:text-4xl">
+              Explore Our City Services
+            </h2>
+
+            <p className="mt-4 leading-7 text-slate-600">
+              CityCare helps citizens report local issues and connect with
+              the teams responsible for improving public services.
             </p>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {services.map((service) => {
               const Icon = service.icon;
 
               return (
                 <article
-                  key={service.code}
-                  className="group rounded-2xl border border-zinc-200 bg-white p-6 transition hover:-translate-y-1 hover:border-zinc-400 hover:shadow-lg"
+                  key={service.title}
+                  className="group rounded-2xl border border-slate-200 bg-white p-7 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg"
                 >
                   <div
-                    className={`mb-5 flex h-12 w-12 items-center justify-center rounded-xl ${service.color}`}
+                    className={`flex h-14 w-14 items-center justify-center rounded-2xl ${service.color}`}
                   >
-                    <Icon size={23} />
+                    <Icon size={27} />
                   </div>
 
-                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                    {service.code}
-                  </p>
-
-                  <h3 className="mt-2 text-xl font-bold text-zinc-950">
+                  <h3 className="mt-6 text-xl font-bold text-slate-900">
                     {service.title}
                   </h3>
 
-                  <p className="mt-3 min-h-16 text-sm leading-6 text-zinc-500">
+                  <p className="mt-3 min-h-21 text-sm leading-7 text-slate-600">
                     {service.description}
                   </p>
 
                   <Link
-                    href={`/complaints?service=${encodeURIComponent(service.code)}`}
-                    className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-zinc-950 hover:gap-3"
+                    href="/complaints/create"
+                    className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
                   >
-                    Submit complaint <ArrowRight size={17} />
+                    Report an Issue
+                    <ArrowRight
+                      size={16}
+                      className="transition-transform group-hover:translate-x-1"
+                    />
                   </Link>
                 </article>
               );
             })}
           </div>
         </div>
-      </main>
+      </section>
 
-      <section className="bg-zinc-50 px-4 py-14">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 rounded-2xl border border-zinc-200 bg-white p-8 sm:flex-row sm:items-center">
-          <div className="flex gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-zinc-100">
-              <MapPin size={22} />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-zinc-950">
-                Have a problem in your area?
-              </h3>
-              <p className="mt-1 text-sm text-zinc-500">
-                Submit a complaint and let the responsible department handle it.
-              </p>
-            </div>
+      {/* CTA */}
+      <section className="pb-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="rounded-3xl bg-blue-600 px-6 py-12 text-center text-white sm:px-12">
+            <h2 className="text-3xl font-bold">
+              See a problem in your community?
+            </h2>
+
+            <p className="mx-auto mt-4 max-w-xl leading-7 text-blue-100">
+              Your report can help make your neighborhood cleaner, safer,
+              and better for everyone.
+            </p>
+
+            <Link
+              href="/complaints/create"
+              className="mt-7 inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3.5 font-semibold text-blue-700 transition hover:bg-blue-50"
+            >
+              Submit a Complaint
+              <ArrowRight size={18} />
+            </Link>
           </div>
-
-          <Link
-            href="/complaints"
-            className="rounded-lg bg-zinc-950 px-6 py-3 text-center text-sm font-semibold text-white hover:bg-zinc-800"
-          >
-            Submit a complaint
-          </Link>
         </div>
       </section>
-    </>
+    </main>
   );
 }

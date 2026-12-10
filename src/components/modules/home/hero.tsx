@@ -9,6 +9,7 @@ import {
   Building2,
   MapPin,
   CheckCircle2,
+  Compass,
 } from "lucide-react";
 
 export default function HeroSection() {
@@ -19,7 +20,6 @@ export default function HeroSection() {
       <div className="pointer-events-none absolute -left-40 bottom-0 h-80 w-80 rounded-full bg-gray-100 blur-3xl" />
 
       <div className="relative mx-auto grid min-h-170 max-w-7xl items-center gap-16 px-6 py-20 lg:grid-cols-2 lg:py-24">
-
         {/* Left Content */}
         <div className="animate-[fadeUp_0.8s_ease-out]">
           <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-4 py-2 text-sm font-medium text-gray-700">
@@ -35,9 +35,9 @@ export default function HeroSection() {
           </h1>
 
           <p className="mt-7 max-w-xl text-base leading-8 text-gray-500 sm:text-lg">
-            Your voice matters. Report city problems, track complaints,
-            and connect with your local administration to build a cleaner,
-            safer, and smarter community.
+            Your voice matters. Report city problems and connect with your
+            local administration to build a cleaner, safer, and smarter
+            community.
           </p>
 
           {/* CTA Buttons */}
@@ -54,10 +54,15 @@ export default function HeroSection() {
             </Link>
 
             <Link
-              href="/track-complaint"
-              className="inline-flex items-center gap-3 rounded-lg border border-gray-300 px-6 py-4 text-sm font-semibold text-black transition-all duration-300 hover:border-black hover:bg-gray-50"
+              href="/services"
+              className="group inline-flex items-center gap-3 rounded-lg border border-gray-300 px-6 py-4 text-sm font-semibold text-black transition-all duration-300 hover:border-black hover:bg-gray-50"
             >
-              Track Complaint
+              <Compass size={18} />
+              Explore Our Services
+              <ArrowRight
+                size={17}
+                className="transition-transform duration-300 group-hover:translate-x-1"
+              />
             </Link>
           </div>
 
@@ -81,12 +86,10 @@ export default function HeroSection() {
 
         {/* Right Dashboard Preview */}
         <div className="relative mx-auto w-full max-w-md animate-[fadeIn_1s_ease-out]">
-
           {/* Background Shape */}
           <div className="absolute inset-5 rounded-full bg-gray-100 blur-3xl" />
 
           <div className="relative rounded-2xl border border-gray-200 bg-white p-6 shadow-xl shadow-black/6 sm:p-8">
-
             {/* Dashboard Header */}
             <div className="flex items-center justify-between border-b border-gray-100 pb-6">
               <div>
