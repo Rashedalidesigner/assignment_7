@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -13,17 +13,20 @@ import {
   EyeOff,
 } from "lucide-react";
 
-import { useGetMe } from "@/hooks/auth.hook";
 import {
+  useGetMe,
   useUpdateUserProfile,
   useChangeUserPassword,
 } from "@/hooks/auth.hook";
+
 import ProfileImageUpload from "@/components/profile/ProfileImageUpload";
+import { toast } from "@/components/ui/toast";
+import { getErrorMessage } from "@/util/showError";
 
 export default function SettingsPage() {
   const { data, isLoading, isError } = useGetMe();
 
-  // Adjust this line if your apiClient already unwraps response.data.
+  // Supports both wrapped and unwrapped API responses.
   const user = data?.data ?? data;
 
   const updateProfile = useUpdateUserProfile();
@@ -39,6 +42,7 @@ export default function SettingsPage() {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
 
+  // Load profile information.
   useEffect(() => {
     if (user) {
       setName(user.name ?? "");
@@ -46,11 +50,16 @@ export default function SettingsPage() {
     }
   }, [user]);
 
-  const handleProfileUpdate = (e: React.FormEvent<HTMLFormElement>) => {
+  // Update profile.
+  const handleProfileUpdate = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!name.trim()) {
-      alert("Name is required");
+      toast.add({
+        title: "Validation Error",
+        description: "Name is required.",
+        type: "error",
+      });
       return;
     }
 
@@ -60,37 +69,65 @@ export default function SettingsPage() {
         phone: phone.trim(),
       },
       {
-        onSuccess: () => {
-          alert("Profile updated successfully");
+        onSuccess: (response) => {
+          toast.add({
+            title: "Profile Updated",
+            description:
+              response?.message || "Your profile has been updated successfully.",
+            type: "success",
+          });
         },
-        onError: (error: any) => {
-          alert(
-            error?.data?.message ||
-            error?.message ||
-            "Failed to update profile",
-          );
+        onError: (error: unknown) => {
+          toast.add({
+            title: "Profile Update Failed",
+            description: getErrorMessage(
+              error,
+              "Failed to update your profile. Please try again.",
+            ),
+            type: "error",
+          });
         },
       },
     );
   };
 
-  const handlePasswordChange = (
-    e: React.FormEvent<HTMLFormElement>,
-  ) => {
+  // Change password.
+  const handlePasswordChange = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!currentPassword || !newPassword || !confirmPassword) {
-      alert("Please fill in all password fields");
+      toast.add({
+        title: "Validation Error",
+        description: "Please fill in all password fields.",
+        type: "error",
+      });
       return;
     }
 
     if (newPassword.length < 8) {
-      alert("New password must be at least 8 characters");
+      toast.add({
+        title: "Invalid Password",
+        description: "New password must be at least 8 characters.",
+        type: "error",
+      });
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      alert("New passwords do not match");
+      toast.add({
+        title: "Password Mismatch",
+        description: "New password and confirmation do not match.",
+        type: "error",
+      });
+      return;
+    }
+
+    if (currentPassword === newPassword) {
+      toast.add({
+        title: "Invalid Password",
+        description: "New password must be different from your current password.",
+        type: "error",
+      });
       return;
     }
 
@@ -100,18 +137,29 @@ export default function SettingsPage() {
         newPassword,
       },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
           setCurrentPassword("");
           setNewPassword("");
           setConfirmPassword("");
-          alert("Password changed successfully");
+          setShowCurrent(false);
+          setShowNew(false);
+
+          toast.add({
+            title: "Password Changed",
+            description:
+              response?.message || "Your password has been changed successfully.",
+            type: "success",
+          });
         },
-        onError: (error: any) => {
-          alert(
-            error?.data?.message ||
-            error?.message ||
-            "Failed to change password",
-          );
+        onError: (error: unknown) => {
+          toast.add({
+            title: "Password Change Failed",
+            description: getErrorMessage(
+              error,
+              "Failed to change your password. Please try again.",
+            ),
+            type: "error",
+          });
         },
       },
     );
@@ -173,15 +221,13 @@ export default function SettingsPage() {
           Personal Information
         </h2>
 
-        <form
-          onSubmit={handleProfileUpdate}
-          className="space-y-5"
-        >
+        <form onSubmit={handleProfileUpdate} className="space-y-5">
           <div className="grid gap-5 md:grid-cols-2">
             <div>
               <label className="mb-2 block text-sm font-medium">
                 Full Name
               </label>
+
               <input
                 type="text"
                 value={name}
@@ -196,6 +242,7 @@ export default function SettingsPage() {
               <label className="mb-2 block text-sm font-medium">
                 Phone Number
               </label>
+
               <input
                 type="tel"
                 value={phone}
@@ -210,12 +257,14 @@ export default function SettingsPage() {
             <label className="mb-2 block text-sm font-medium">
               Email Address
             </label>
+
             <input
               type="email"
-              value={user.email}
+              value={user.email ?? ""}
               disabled
               className="w-full cursor-not-allowed rounded-lg border bg-gray-100 px-4 py-3 text-gray-500"
             />
+
             <p className="mt-1 text-xs text-gray-500">
               Email address cannot be changed here.
             </p>
@@ -224,13 +273,14 @@ export default function SettingsPage() {
           <button
             type="submit"
             disabled={updateProfile.isPending}
-            className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {updateProfile.isPending ? (
               <Loader2 size={17} className="animate-spin" />
             ) : (
               <Save size={17} />
             )}
+
             {updateProfile.isPending ? "Saving..." : "Save Changes"}
           </button>
         </form>
@@ -247,10 +297,8 @@ export default function SettingsPage() {
           Choose a strong password with at least 8 characters.
         </p>
 
-        <form
-          onSubmit={handlePasswordChange}
-          className="max-w-xl space-y-5"
-        >
+        <form onSubmit={handlePasswordChange} className="max-w-xl space-y-5">
+          {/* Current Password */}
           <div>
             <label className="mb-2 block text-sm font-medium">
               Current Password
@@ -261,6 +309,7 @@ export default function SettingsPage() {
                 type={showCurrent ? "text" : "password"}
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
+                required
                 className="w-full rounded-lg border px-4 py-3 pr-12 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 placeholder="Enter current password"
                 autoComplete="current-password"
@@ -268,7 +317,7 @@ export default function SettingsPage() {
 
               <button
                 type="button"
-                onClick={() => setShowCurrent(!showCurrent)}
+                onClick={() => setShowCurrent((prev) => !prev)}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500"
                 aria-label="Toggle current password visibility"
               >
@@ -277,6 +326,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
+          {/* New Password */}
           <div>
             <label className="mb-2 block text-sm font-medium">
               New Password
@@ -287,6 +337,8 @@ export default function SettingsPage() {
                 type={showNew ? "text" : "password"}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
+                required
+                minLength={8}
                 className="w-full rounded-lg border px-4 py-3 pr-12 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 placeholder="Enter new password"
                 autoComplete="new-password"
@@ -294,7 +346,7 @@ export default function SettingsPage() {
 
               <button
                 type="button"
-                onClick={() => setShowNew(!showNew)}
+                onClick={() => setShowNew((prev) => !prev)}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500"
                 aria-label="Toggle new password visibility"
               >
@@ -303,14 +355,18 @@ export default function SettingsPage() {
             </div>
           </div>
 
+          {/* Confirm Password */}
           <div>
             <label className="mb-2 block text-sm font-medium">
               Confirm New Password
             </label>
+
             <input
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              minLength={8}
               className="w-full rounded-lg border px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               placeholder="Confirm new password"
               autoComplete="new-password"
@@ -320,13 +376,14 @@ export default function SettingsPage() {
           <button
             type="submit"
             disabled={changePassword.isPending}
-            className="flex items-center gap-2 rounded-lg bg-gray-900 px-5 py-3 text-sm font-semibold text-white hover:bg-black disabled:opacity-60"
+            className="flex items-center gap-2 rounded-lg bg-gray-900 px-5 py-3 text-sm font-semibold text-white hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
           >
             {changePassword.isPending ? (
               <Loader2 size={17} className="animate-spin" />
             ) : (
               <LockKeyhole size={17} />
             )}
+
             {changePassword.isPending
               ? "Updating..."
               : "Update Password"}

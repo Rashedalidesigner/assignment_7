@@ -31,6 +31,7 @@ import {
 
 import { useRegister, useGoogleOAuth } from "@/hooks";
 import { toast } from "../ui/toast";
+import { getErrorMessage } from "@/util/showError";
 
 export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
@@ -45,7 +46,7 @@ export default function RegisterPage() {
     isPending: registerPending,
   } = useRegister();
 
-  // Google registration/login
+  // Google registration
   const {
     mutate: googleOAuth,
     isPending: googlePending,
@@ -65,24 +66,30 @@ export default function RegisterPage() {
       const result = registerSchema.safeParse(value);
 
       if (!result.success) {
+        const firstError = result.error.issues[0]?.message;
+
         toast.add({
           title: "Validation Failed",
-          description: "Please check your registration information.",
+          description:
+            firstError || "Please check your registration information.",
           type: "error",
         });
+
         return;
       }
 
-      // Do not send confirmPassword to backend
+      // Remove confirmPassword before sending to backend
       const { confirmPassword, ...registerData } = result.data;
 
       register(registerData, {
-        onSuccess: async () => {
+        onSuccess: async (response) => {
           await queryClient.invalidateQueries();
 
           toast.add({
             title: "Registration Successful",
-            description: "Your account has been created successfully.",
+            description:
+              response?.message ||
+              "Your account has been created successfully.",
             type: "success",
           });
 
@@ -92,8 +99,10 @@ export default function RegisterPage() {
         onError: (error: Error) => {
           toast.add({
             title: "Registration Failed",
-            description:
-              error?.message || "Unable to create your account.",
+            description: getErrorMessage(
+              error,
+              "Unable to create your account."
+            ),
             type: "error",
           });
         },
@@ -101,7 +110,7 @@ export default function RegisterPage() {
     },
   });
 
-  // Google registration/login success
+  // Google registration success
   const handleGoogleSuccess = (
     credentialResponse: CredentialResponse
   ) => {
@@ -113,18 +122,21 @@ export default function RegisterPage() {
         description: "Google did not return an ID token.",
         type: "error",
       });
+
       return;
     }
 
     googleOAuth(
       { idToken },
       {
-        onSuccess: async () => {
+        onSuccess: async (response) => {
           await queryClient.invalidateQueries();
 
           toast.add({
             title: "Google Registration Successful",
-            description: "Your account is ready. Welcome!",
+            description:
+              response?.message ||
+              "Your account is ready. Welcome!",
             type: "success",
           });
 
@@ -135,8 +147,10 @@ export default function RegisterPage() {
         onError: (error: Error) => {
           toast.add({
             title: "Google Registration Failed",
-            description:
-              error?.message || "Unable to register with Google.",
+            description: getErrorMessage(
+              error,
+              "Unable to register with Google."
+            ),
             type: "error",
           });
         },
@@ -185,7 +199,6 @@ export default function RegisterPage() {
 
         {/* Register Card */}
         <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
-
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -414,7 +427,8 @@ export default function RegisterPage() {
                     return "Please confirm your password";
                   }
 
-                  return value === fieldApi.form.getFieldValue("password")
+                  return value ===
+                    fieldApi.form.getFieldValue("password")
                     ? undefined
                     : "Passwords do not match";
                 },
@@ -497,7 +511,10 @@ export default function RegisterPage() {
               disabled={registerPending || googlePending}
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-black px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {registerPending ? "Creating Account..." : "Create Account"}
+              {registerPending
+                ? "Creating Account..."
+                : "Create Account"}
+
               {!registerPending && <ArrowRight size={17} />}
             </button>
           </form>

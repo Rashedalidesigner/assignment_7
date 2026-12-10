@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 
 import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
+
 import {
   GoogleLogin,
   type CredentialResponse,
@@ -19,9 +20,14 @@ import {
   Mail,
 } from "lucide-react";
 
-import { LoginInput, loginSchema } from "@/validation/auth/password";
+import {
+  LoginInput,
+  loginSchema,
+} from "@/validation/auth/password";
+
 import { toast } from "../ui/toast";
 import { useLogin, useGoogleOAuth } from "@/hooks";
+import { getErrorMessage } from "@/util/showError";
 
 export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
@@ -39,7 +45,7 @@ export default function Login() {
     isPending: googlePending,
   } = useGoogleOAuth();
 
-  // Normal email and password login
+  // Email and password login
   const form = useForm({
     defaultValues: {
       email: "",
@@ -50,21 +56,26 @@ export default function Login() {
       const result = loginSchema.safeParse(value);
 
       if (!result.success) {
+        const firstError = result.error.issues[0]?.message;
+
         toast.add({
-          title: "Validation failed",
-          description: "Please check your email and password.",
+          title: "Validation Failed",
+          description:
+            firstError || "Please check your email and password.",
           type: "error",
         });
+
         return;
       }
 
       login(result.data, {
-        onSuccess: async () => {
+        onSuccess: async (response) => {
           await queryClient.invalidateQueries();
 
           toast.add({
             title: "Login Successful",
-            description: "Welcome back!",
+            description:
+              response?.message || "Welcome back!",
             type: "success",
           });
 
@@ -75,8 +86,10 @@ export default function Login() {
         onError: (error: Error) => {
           toast.add({
             title: "Authorization Failed",
-            description:
-              error?.message || "Something went wrong. Please try again.",
+            description: getErrorMessage(
+              error,
+              "Unable to login. Please try again."
+            ),
             type: "error",
           });
         },
@@ -96,18 +109,21 @@ export default function Login() {
         description: "Google did not return an ID token.",
         type: "error",
       });
+
       return;
     }
 
     googleOAuth(
       { idToken },
       {
-        onSuccess: async () => {
+        onSuccess: async (response) => {
           await queryClient.invalidateQueries();
 
           toast.add({
             title: "Google Login Successful",
-            description: "Welcome! You are now logged in.",
+            description:
+              response?.message ||
+              "Welcome! You are now logged in.",
             type: "success",
           });
 
@@ -118,8 +134,10 @@ export default function Login() {
         onError: (error: Error) => {
           toast.add({
             title: "Google Login Failed",
-            description:
-              error?.message || "Unable to login with Google.",
+            description: getErrorMessage(
+              error,
+              "Unable to login with Google."
+            ),
             type: "error",
           });
         },
@@ -127,7 +145,7 @@ export default function Login() {
     );
   };
 
-  // Google login error
+  // Google authentication error
   const handleGoogleError = () => {
     toast.add({
       title: "Google Login Failed",
@@ -320,10 +338,9 @@ export default function Login() {
 
         {/* Google Login */}
         <div className="relative flex justify-center">
-          {/* Keep GoogleLogin mounted */}
           <div
             className={
-              googlePending
+              loginPending || googlePending
                 ? "pointer-events-none opacity-40"
                 : ""
             }
@@ -339,7 +356,6 @@ export default function Login() {
             />
           </div>
 
-          {/* Loading overlay */}
           {googlePending && (
             <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-white/80 text-sm font-medium text-gray-600">
               Signing in with Google...
