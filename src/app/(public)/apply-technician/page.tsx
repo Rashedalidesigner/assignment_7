@@ -53,13 +53,22 @@ type Location = {
   zoonnumber: number;
 };
 
+type ApiError = {
+  message?: string;
+  response?: {
+    data?: {
+      message?: string;
+    };
+  };
+  data?: {
+    message?: string;
+  };
+};
+
 export default function ApplyTechnicianPage() {
   const router = useRouter();
 
-  const {
-    mutateAsync,
-    isPending,
-  } = useTechnicianApplication();
+  const { mutateAsync, isPending } = useTechnicianApplication();
 
   const {
     data: locationResponse,
@@ -68,12 +77,23 @@ export default function ApplyTechnicianPage() {
     refetch: refetchLocations,
   } = useLocations();
 
-  // Supports standard API response: { data: [...] }
   const locations: Location[] = Array.isArray(locationResponse?.data)
     ? locationResponse.data
     : Array.isArray(locationResponse)
       ? locationResponse
       : [];
+
+  // Extract backend error message
+  const getErrorMessage = (error: unknown): string => {
+    const apiError = error as ApiError;
+
+    return (
+      apiError?.data?.message ||
+      apiError?.response?.data?.message ||
+      apiError?.message ||
+      "Something went wrong. Please try again."
+    );
+  };
 
   const form = useForm({
     defaultValues: {
@@ -83,7 +103,7 @@ export default function ApplyTechnicianPage() {
       address: "",
       zoneId: "",
       experienceYears: 0,
-      specialization: [] as string[],
+      specialization: [],
       otherSpecialization: "",
     } as FormValues,
 
@@ -140,7 +160,7 @@ export default function ApplyTechnicianPage() {
           phone: value.phone.trim(),
           address: value.address.trim(),
           zoneId: value.zoneId,
-          experienceYears: value.experienceYears,
+          experienceYears: Number(value.experienceYears),
           specialization,
         };
 
@@ -148,6 +168,7 @@ export default function ApplyTechnicianPage() {
           payload as unknown as Parameters<typeof mutateAsync>[0]
         );
 
+        // Show actual backend success message
         toast.add({
           title: "Application Submitted",
           description:
@@ -158,25 +179,10 @@ export default function ApplyTechnicianPage() {
 
         router.push("/");
       } catch (error: unknown) {
-        const apiError = error as {
-          response?: {
-            data?: {
-              message?: string;
-            };
-          };
-          data?: {
-            message?: string;
-          };
-          message?: string;
-        };
-
+        // Show actual backend error message
         toast.add({
           title: "Application Failed",
-          description:
-            apiError?.response?.data?.message ||
-            apiError?.data?.message ||
-            apiError?.message ||
-            "Unable to submit your application.",
+          description: getErrorMessage(error),
           type: "error",
         });
       }
@@ -300,9 +306,7 @@ export default function ApplyTechnicianPage() {
                         />
                       </div>
 
-                      <FieldErrors
-                        errors={field.state.meta.errors}
-                      />
+                      <FieldErrors errors={field.state.meta.errors} />
                     </div>
                   )}
                 </form.Field>
@@ -334,9 +338,7 @@ export default function ApplyTechnicianPage() {
                         />
                       </div>
 
-                      <FieldErrors
-                        errors={field.state.meta.errors}
-                      />
+                      <FieldErrors errors={field.state.meta.errors} />
                     </div>
                   )}
                 </form.Field>
@@ -368,9 +370,7 @@ export default function ApplyTechnicianPage() {
                         />
                       </div>
 
-                      <FieldErrors
-                        errors={field.state.meta.errors}
-                      />
+                      <FieldErrors errors={field.state.meta.errors} />
                     </div>
                   )}
                 </form.Field>
@@ -407,9 +407,7 @@ export default function ApplyTechnicianPage() {
                         />
                       </div>
 
-                      <FieldErrors
-                        errors={field.state.meta.errors}
-                      />
+                      <FieldErrors errors={field.state.meta.errors} />
                     </div>
                   )}
                 </form.Field>
@@ -441,9 +439,7 @@ export default function ApplyTechnicianPage() {
                       />
                     </div>
 
-                    <FieldErrors
-                      errors={field.state.meta.errors}
-                    />
+                    <FieldErrors errors={field.state.meta.errors} />
                   </div>
                 )}
               </form.Field>
@@ -504,9 +500,7 @@ export default function ApplyTechnicianPage() {
                       </select>
                     </div>
 
-                    <FieldErrors
-                      errors={field.state.meta.errors}
-                    />
+                    <FieldErrors errors={field.state.meta.errors} />
 
                     {locationsError && (
                       <div className="mt-2 flex items-center justify-between rounded-md bg-red-50 p-2.5 text-xs text-red-600">
@@ -611,9 +605,7 @@ export default function ApplyTechnicianPage() {
                             }
                           />
 
-                          <FieldErrors
-                            errors={otherField.state.meta.errors}
-                          />
+                          <FieldErrors errors={otherField.state.meta.errors} />
                         </div>
                       )}
                     </form.Field>
@@ -631,16 +623,14 @@ export default function ApplyTechnicianPage() {
                 disabled={
                   isPending ||
                   locationsLoading ||
+                  locationsError ||
                   locations.length === 0
                 }
                 className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-600 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isPending ? (
                   <>
-                    <Loader2
-                      size={17}
-                      className="animate-spin"
-                    />
+                    <Loader2 size={17} className="animate-spin" />
                     Submitting Application...
                   </>
                 ) : (
