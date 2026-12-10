@@ -302,7 +302,7 @@ export default function VerifyEmailPage() {
 
         {/* Footer */}
         <p className="mt-6 text-center text-xs text-gray-400">
-          © {new Date().getFullYear()} CityCare. All rights reserved.
+          © 2026 CityCare. All rights reserved.
         </p>
       </div>
     </div>
