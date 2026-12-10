@@ -116,8 +116,6 @@ export default function Header() {
     { name: "Services", href: "/services" },
     { name: "Complaints", href: "/complaints" },
     { name: "Track Complaint", href: "/track-complaint" },
-    { name: "Apply Staff", href: "/apply-staff" },
-    { name: "Apply Technician", href: "/apply-technician" },
     { name: "About", href: "/about" },
   ];
 
