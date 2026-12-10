@@ -57,18 +57,19 @@ const item = {
 
 export default function CityImpactSection() {
   return (
-    <section className="relative overflow-hidden bg-slate-950 py-24 text-white">
+    <section className="relative overflow-hidden bg-white py-24 text-black">
+
       {/* Background decoration */}
       <motion.div
         animate={{ x: [0, 35, 0], y: [0, -30, 0] }}
         transition={{ duration: 9, repeat: Infinity }}
-        className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-blue-600/20 blur-[100px]"
+        className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-gray-200/60 blur-[100px]"
       />
 
       <motion.div
         animate={{ x: [0, -30, 0], y: [0, 25, 0] }}
         transition={{ duration: 11, repeat: Infinity }}
-        className="absolute -bottom-32 -left-32 h-96 w-96 rounded-full bg-cyan-500/20 blur-[100px]"
+        className="absolute -bottom-32 -left-32 h-96 w-96 rounded-full bg-gray-300/40 blur-[100px]"
       />
 
       <div className="relative mx-auto max-w-7xl px-6">
@@ -83,24 +84,24 @@ export default function CityImpactSection() {
         >
           <motion.span
             variants={item}
-            className="mb-5 inline-flex rounded-full border border-blue-400/30 bg-blue-500/10 px-5 py-2 text-sm font-semibold text-blue-300"
+            className="mb-5 inline-flex rounded-full border border-gray-200 bg-gray-100 px-5 py-2 text-sm font-semibold text-gray-700"
           >
             Building a Better Tomorrow
           </motion.span>
 
           <motion.h2
             variants={item}
-            className="text-4xl font-extrabold leading-tight sm:text-5xl lg:text-6xl"
+            className="text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl lg:text-6xl"
           >
             Together, We Make
-            <span className="block bg-linear-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">
+            <span className="block bg-linear-to-r from-black via-gray-700 to-gray-400 bg-clip-text text-transparent">
               Our City Better.
             </span>
           </motion.h2>
 
           <motion.p
             variants={item}
-            className="mt-6 text-base leading-8 text-slate-400 sm:text-lg"
+            className="mt-6 text-base leading-8 text-gray-500 sm:text-lg"
           >
             Your voice matters. Report local problems, track progress,
             and help create a cleaner, safer and smarter community.
@@ -109,10 +110,13 @@ export default function CityImpactSection() {
           <motion.div variants={item} className="mt-8">
             <Link
               href="/complaints"
-              className="inline-flex items-center gap-3 rounded-xl bg-blue-600 px-7 py-4 font-semibold shadow-lg shadow-blue-600/20 transition hover:-translate-y-1 hover:bg-blue-500"
+              className="group inline-flex items-center gap-3 rounded-xl bg-black px-7 py-4 font-semibold text-white shadow-lg shadow-black/10 transition-all duration-300 hover:-translate-y-1 hover:bg-gray-800"
             >
               Report an Issue
-              <ArrowRight size={19} />
+              <ArrowRight
+                size={19}
+                className="transition-transform group-hover:translate-x-1"
+              />
             </Link>
           </motion.div>
         </motion.div>
@@ -133,17 +137,17 @@ export default function CityImpactSection() {
                 key={stat.label}
                 variants={item}
                 whileHover={{ y: -8, scale: 1.02 }}
-                className="rounded-2xl border border-white/10 bg-white/4 p-6 text-center backdrop-blur-lg"
+                className="group rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm transition-all duration-300 hover:border-black hover:shadow-xl hover:shadow-black/5"
               >
-                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500/15 text-blue-400">
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100 text-black transition-all duration-300 group-hover:bg-black group-hover:text-white">
                   <Icon size={24} />
                 </div>
 
-                <h3 className="text-3xl font-extrabold text-white">
+                <h3 className="text-3xl font-extrabold tracking-tight text-black">
                   {stat.value}
                 </h3>
 
-                <p className="mt-2 text-sm text-slate-400">
+                <p className="mt-2 text-sm text-gray-500">
                   {stat.label}
                 </p>
               </motion.div>
@@ -167,25 +171,26 @@ export default function CityImpactSection() {
                 key={service.title}
                 variants={item}
                 whileHover={{ y: -10 }}
-                className="group rounded-2xl border border-white/10 bg-slate-900/80 p-8 transition hover:border-blue-500/50 hover:bg-slate-900"
+                className="group rounded-2xl border border-gray-200 bg-gray-50/70 p-8 transition-all duration-300 hover:border-black hover:bg-white hover:shadow-xl hover:shadow-black/5"
               >
-                <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/10 text-blue-400 transition group-hover:bg-blue-600 group-hover:text-white">
+                <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-black shadow-sm ring-1 ring-gray-200 transition-all duration-300 group-hover:bg-black group-hover:text-white group-hover:ring-black">
                   <Icon size={28} />
                 </div>
 
-                <h3 className="mb-3 text-xl font-bold">
+                <h3 className="mb-3 text-xl font-bold tracking-tight text-black">
                   {service.title}
                 </h3>
 
-                <p className="leading-7 text-slate-400">
+                <p className="leading-7 text-gray-500">
                   {service.description}
                 </p>
 
                 <Link
                   href="/services"
-                  className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-blue-400 transition group-hover:gap-4"
+                  className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-black transition-all group-hover:gap-4"
                 >
-                  Explore Services <ArrowRight size={16} />
+                  Explore Services
+                  <ArrowRight size={16} />
                 </Link>
               </motion.div>
             );
