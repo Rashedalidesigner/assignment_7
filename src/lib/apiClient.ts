@@ -1,3 +1,4 @@
+
 import { ofetch } from "ofetch";
 
 const baseURL = process.env.NEXT_PUBLIC_BASE_URL;
@@ -10,6 +11,8 @@ const apiClient = ofetch.create({
   baseURL,
   credentials: "include",
 
+  retry: 0,
+
   onRequest({ options }) {
     const isFormData =
       typeof FormData !== "undefined" &&
@@ -19,11 +22,22 @@ const apiClient = ofetch.create({
 
     if (isFormData) {
       headers.delete("Content-Type");
-    } else if (options.body && !headers.has("Content-Type")) {
+    } else if (
+      options.body &&
+      !headers.has("Content-Type")
+    ) {
       headers.set("Content-Type", "application/json");
     }
 
     options.headers = headers;
+  },
+
+  onResponseError({ request, response }) {
+    console.error("API Error:", {
+      request,
+      status: response.status,
+      response: response._data,
+    });
   },
 });
 
