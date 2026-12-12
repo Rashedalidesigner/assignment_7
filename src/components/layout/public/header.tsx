@@ -12,6 +12,7 @@ import {
   Settings,
   UserCircle,
   LogOut,
+  Loader2,
 } from "lucide-react";
 
 import { usePathname, useRouter } from "next/navigation";
@@ -56,14 +57,24 @@ function ProfileAvatar({
 }
 
 function extractUser(response: any) {
+  if (!response) return null;
+
+  const candidates = [
+    response?.data?.data?.user,
+    response?.data?.user,
+    response?.data?.data,
+    response?.data,
+    response?.user,
+    response,
+  ];
+
   return (
-    response?.data?.data?.user ??
-    response?.data?.user ??
-    response?.data?.data ??
-    response?.data ??
-    response?.user ??
-    response ??
-    null
+    candidates.find(
+      (item) =>
+        item &&
+        typeof item === "object" &&
+        (item.id || item.email)
+    ) ?? null
   );
 }
 
@@ -78,7 +89,7 @@ export default function Header() {
   const {
     data: userResponse,
     isLoading,
-    refetch: refetchUser,
+    isError,
   } = useGetMe();
 
   const {
@@ -86,10 +97,8 @@ export default function Header() {
     isPending: isLoggingOut,
   } = useLogout();
 
-  // Extract actual user object from API response
-  const user = extractUser(userResponse);
+  const user = isError ? null : extractUser(userResponse);
 
-  // Your backend returns imageurl in lowercase
   const profileImage =
     user?.imageurl ||
     user?.profileImage ||
@@ -98,12 +107,6 @@ export default function Header() {
     "";
 
   const isLoggedIn = Boolean(user?.id || user?.email);
-
-  useEffect(() => {
-    if (pathname !== "/login" && pathname !== "/register") {
-      refetchUser();
-    }
-  }, [pathname, refetchUser]);
 
   // Close menus when route changes
   useEffect(() => {
@@ -134,17 +137,29 @@ export default function Header() {
     router.push("/register");
   };
 
+  // Logout handler
   const handleLogout = () => {
+    if (isLoggingOut) return;
+
     logout(undefined, {
       onSuccess: async () => {
-        queryClient.removeQueries({ queryKey: ["user"] });
-
-        await queryClient.invalidateQueries({
+        // Cancel ongoing user requests
+        await queryClient.cancelQueries({
           queryKey: ["user"],
         });
 
+        // Clear user cache
+        queryClient.setQueryData(["user"], null);
+
+        // Close menus
         setIsOpen(false);
         setProfileMenuOpen(false);
+
+        // Remove other authenticated cached data if needed
+        await queryClient.invalidateQueries({
+          predicate: (query) =>
+            query.queryKey[0] !== "user",
+        });
 
         toast.add({
           title: "Logged out",
@@ -155,10 +170,16 @@ export default function Header() {
         router.replace("/");
         router.refresh();
       },
+
       onError: (error: any) => {
+        console.error("Logout failed:", error);
+
         toast.add({
           title: "Logout failed",
-          description: error?.message || "Please try again.",
+          description:
+            error?.data?.message ||
+            error?.message ||
+            "Please try again.",
           type: "error",
         });
       },
@@ -175,7 +196,6 @@ export default function Header() {
     if (isLoggedIn) {
       return (
         <div className="relative flex items-center gap-2">
-          {/* Profile Image Button */}
           <button
             type="button"
             onClick={() =>
@@ -185,20 +205,25 @@ export default function Header() {
             aria-label="Open profile menu"
             aria-expanded={profileMenuOpen}
           >
-            <ProfileAvatar imageUrl={profileImage} size={42} />
+            <ProfileAvatar
+              imageUrl={profileImage}
+              size={42}
+            />
           </button>
 
-          {/* Profile Dropdown */}
           {profileMenuOpen && (
             <div className="absolute right-0 top-14 z-50 w-56 overflow-hidden rounded-xl border border-gray-200 bg-white py-2 shadow-xl">
-              {/* User Information */}
               <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-3">
-                <ProfileAvatar imageUrl={profileImage} size={38} />
+                <ProfileAvatar
+                  imageUrl={profileImage}
+                  size={38}
+                />
 
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-gray-900">
                     {user?.name || "Citizen"}
                   </p>
+
                   <p className="truncate text-xs text-gray-500">
                     {user?.email || ""}
                   </p>
@@ -229,10 +254,20 @@ export default function Header() {
                 type="button"
                 onClick={handleLogout}
                 disabled={isLoggingOut}
-                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <LogOut size={18} />
-                {isLoggingOut ? "Logging out..." : "Logout"}
+                {isLoggingOut ? (
+                  <Loader2
+                    size={18}
+                    className="animate-spin"
+                  />
+                ) : (
+                  <LogOut size={18} />
+                )}
+
+                {isLoggingOut
+                  ? "Logging out..."
+                  : "Logout"}
               </button>
             </div>
           )}
@@ -253,7 +288,6 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-gray-200 bg-white">
       <div className="mx-auto flex min-h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-
         {/* Logo */}
         <Link
           href="/"
@@ -300,6 +334,7 @@ export default function Header() {
               className="group rounded-lg border border-black bg-white px-5 text-black transition-all duration-300 hover:bg-black hover:text-white hover:shadow-lg active:scale-95"
             >
               Get Started
+
               <ArrowRight
                 size={16}
                 className="ml-2 transition-transform duration-300 group-hover:translate-x-1"
@@ -314,8 +349,13 @@ export default function Header() {
           onClick={() => setIsOpen((prev) => !prev)}
           className="flex h-10 w-10 items-center justify-center rounded-lg border border-gray-200 text-black transition-colors hover:bg-gray-100 lg:hidden"
           aria-label="Toggle menu"
+          aria-expanded={isOpen}
         >
-          {isOpen ? <X size={22} /> : <Menu size={22} />}
+          {isOpen ? (
+            <X size={22} />
+          ) : (
+            <Menu size={22} />
+          )}
         </button>
       </div>
 
@@ -328,7 +368,6 @@ export default function Header() {
         }`}
       >
         <div className="space-y-4 px-4 py-5 sm:px-6">
-
           {/* Mobile Links */}
           <nav className="flex flex-col gap-1">
             {navLinks.map((link) => (
@@ -349,19 +388,25 @@ export default function Header() {
 
           {/* Mobile Actions */}
           <div className="flex flex-col gap-3 border-t border-gray-200 pt-4">
-            {isLoggedIn ? (
+            {isLoading ? (
+              <div className="h-10 animate-pulse rounded-lg bg-gray-100" />
+            ) : isLoggedIn ? (
               <>
                 <Link
                   href="/profile"
                   onClick={() => setIsOpen(false)}
                   className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100"
                 >
-                  <ProfileAvatar imageUrl={profileImage} size={38} />
+                  <ProfileAvatar
+                    imageUrl={profileImage}
+                    size={38}
+                  />
 
                   <div className="min-w-0">
                     <p className="font-semibold text-gray-900">
                       {user?.name || "My Profile"}
                     </p>
+
                     <p className="truncate text-xs text-gray-500">
                       {user?.email || ""}
                     </p>
@@ -382,19 +427,38 @@ export default function Header() {
                   disabled={isLoggingOut}
                   className="w-full rounded-lg bg-black text-white hover:bg-gray-800"
                 >
-                  <LogOut size={17} className="mr-2" />
-                  {isLoggingOut ? "Logging out..." : "Logout"}
+                  {isLoggingOut ? (
+                    <Loader2
+                      size={17}
+                      className="mr-2 animate-spin"
+                    />
+                  ) : (
+                    <LogOut
+                      size={17}
+                      className="mr-2"
+                    />
+                  )}
+
+                  {isLoggingOut
+                    ? "Logging out..."
+                    : "Logout"}
                 </Button>
               </>
             ) : (
               <>
-                <AuthButtons />
+                <Button
+                  onClick={handleLogin}
+                  className="w-full rounded-lg bg-black text-white hover:bg-gray-800"
+                >
+                  Login
+                </Button>
 
                 <Button
                   onClick={handleRegister}
                   className="group w-full rounded-lg border border-black bg-white text-black transition-all duration-300 hover:bg-black hover:text-white"
                 >
                   Get Started
+
                   <ArrowRight
                     size={16}
                     className="ml-2 transition-transform duration-300 group-hover:translate-x-1"
